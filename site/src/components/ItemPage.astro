@@ -7,18 +7,21 @@ import Face from './Face.astro';
 import SampleMovie from './SampleMovie.astro';
 import SampleGallery from './SampleGallery.astro';
 import MiniShelf from './MiniShelf.astro';
+import MoreShelf from './MoreShelf.astro';
 import WorkRows from './WorkRows.astro';
 import GachaCorner from './GachaCorner.astro';
 import RankTrend from './RankTrend.astro';
 import PriceRecord from './PriceRecord.astro';
 import FloorRow from './FloorRow.astro';
-import { all, paged, actressByName, makerByName, profilesByName, factsContext, monthByKey, tagByName, sale, today, rankHistory, seriesById, labelById, roundups, genreTops, contentGenres, tenYenInfo, campaignHrefOf, reviewRankOf, reviews, floors, actressLinks } from '../lib/data.js';
+import { activeFloors, all, paged, actressByName, makerByName, profilesByName, factsContext, monthByKey, tagByName, sale, today, rankHistory, seriesById, labelById, roundups, genreTops, contentGenres, tenYenInfo, campaignHrefOf, reviewRankOf, reviews, floors, actressLinks } from '../lib/data.js';
 import { REVIEW_RANKING_PATH } from '../lib/reviews.js';
 import { TEN_YEN_PATH } from '../lib/ten-yen.js';
 import { popularInGenre, roundupFor, sameSeries } from '../lib/insights.js';
 import { weekRangeShort, weeklyPath } from '../lib/roundups.js';
-import { endIso, endLabel, offPercent, onSaleItems } from '../lib/sale.js';
+import { SALE_PATH, endIso, endLabel, offPercent, onSaleItems } from '../lib/sale.js';
 import { NEXT_WORKS_SHOWN, castWalksOf, floorPickRow, floorPicksFor, nextActressWork, nextWorksOf, relatedForPage } from '../lib/stay.js';
+import { castSaleShelf, cheapSaleShelf, saleNote, vrShelf } from '../lib/more-shelves.js';
+import { floorPath } from '../lib/floors.js';
 import {
   breadcrumbLd,
   castHead,
@@ -82,6 +85,21 @@ const saleCampHref = saleNow ? campaignHrefOf(saleNow) : '';
 const hasMovie = Boolean(item.sample_movie);
 const coverBelow = hasMovie && Boolean(item.image_url);
 const zoomable = item.sample_images.length > 0 || coverBelow; // 拡大表示（lightbox）を使う画像がある
+// 次のページへの棚（2026-12-02 司令塔の頼み「1ページで帰る人を減らす」「セールと VR を厚く」。lib/more-shelves.js）:
+// 出演者のセール中の作品（次の新作の下）・同じシリーズ（前はページの下のほう）・100円のセール・VR（VR作品のページは上のほう＋VR見放題の入口、ほかは下のほう）。
+// 学生を思わせる設定の作品は出さない（isSchoolSetting）。先の棚に出た作品は、後の棚（同じ出演者・メーカーの作品も）から除く
+const moreShown = new Set([item.cid, ...seriesWorks.map((i) => i.cid), ...next.items.map((i) => i.cid), ...walks.flatMap((w) => [w.prev, w.next]).filter(Boolean).map((i) => i.cid)]);
+const castSale = castSaleShelf(item, all, sale, today, { exclude: moreShown });
+for (const i of castSale?.items ?? []) moreShown.add(i.cid);
+const vrMore = vrShelf(item, (name) => actressByName.get(name), all, sale, today, { exclude: moreShown });
+for (const i of vrMore?.items ?? []) moreShown.add(i.cid);
+const cheapSale = cheapSaleShelf(all, sale, today, { item, exclude: moreShown });
+for (const i of cheapSale?.items ?? []) moreShown.add(i.cid);
+const vrFloorHref = activeFloors.includes('vr') ? floorPath('vr') : '';
+const saleEndOf = (i) => (i.sale?.end ? endIso(i.sale.end) : '');
+const VR_POS_TOP = Boolean(item.vr); // VR作品のページは VR の棚を上のほうに
+const relatedLeft = related.filter((w) => !moreShown.has(w.cid));
+const genrePopLeft = genrePop.items.filter((w) => !moreShown.has(w.cid));
 const trail = [
   { name: 'トップ', path: '/' },
   { name: truncate(item.title, 30), path: itemPagePath(item) },
@@ -314,6 +332,45 @@ import { assetUrl, inlineScript } from '../lib/assets.js';
       </section>
     )}
 
+    {/* 出演者のセール中の作品（2026-12-02 司令塔の頼み。lib/more-shelves.js）。終わりの時刻をすぎた作品はブラウザで隠す */}
+    {castSale && (
+      <MoreShelf
+        id="cast-sale-title"
+        title={`${castSale.name}のセール中の作品`}
+        items={castSale.items}
+        note={saleNote}
+        saleEnd={saleEndOf}
+        moreHref={actressByName.get(castSale.name)?.path ?? ''}
+        moreLabel={`${castSale.name}のページへ`}
+      />
+    )}
+
+    {/* 同じシリーズの作品（2026-12-02 に、ページの下のほうから、ここへ上げた） */}
+    {seriesWorks.length > 0 && (
+      <section class="subsection" aria-labelledby="series-title" data-vr-group>
+        <div class="subsection-head">
+          <h2 id="series-title" class="subsection-title">同じシリーズの作品</h2>
+          <a class="subsection-more" href={seriesGroup.path}>「{seriesGroup.name}」の{seriesGroup.items.length}本を見る</a>
+        </div>
+        <MiniShelf items={seriesWorks} />
+      </section>
+    )}
+
+    {/* VR作品のページでは、VR の棚と VR見放題の入口を上のほうに（11月に買われた単品の半分が VR。2026-12-02） */}
+    {VR_POS_TOP && vrMore && (
+      <MoreShelf
+        id="vr-more-title"
+        title={vrMore.kind === 'cast' ? `${vrMore.name}のVR作品` : 'セール中のVR作品'}
+        items={vrMore.items}
+        vr
+        note={vrMore.kind === 'sale' ? saleNote : () => ''}
+        saleEnd={vrMore.kind === 'sale' ? saleEndOf : () => ''}
+        moreHref={VR_POS_TOP ? '' : vrFloorHref}
+        moreLabel="VR見放題の売り場へ"
+        button={VR_POS_TOP && vrFloorHref ? { href: vrFloorHref, label: 'VR見放題の作品を見る' } : null}
+      />
+    )}
+
     {/* ほかの売り場から（2026-11-06 運営者「動画好きな人は同人とかブックスでも絶対に釣れる」。lib/stay.js の floorPicksFor。押すとこのサイトの売り場の作品ページへ。
         同じ日の夕方「選定理由は書かなくていいから、しっかりタイトルとか表示させて」「横広で」で、売り場の作品検索と同じ横長の行（FloorRow・floorPickRow）に） */}
     {floorPicks.length > 0 && (
@@ -373,30 +430,48 @@ import { assetUrl, inlineScript } from '../lib/assets.js';
       </dialog>
     )}
 
-    {seriesWorks.length > 0 && (
-      <section class="subsection" aria-labelledby="series-title" data-vr-group>
-        <div class="subsection-head">
-          <h2 id="series-title" class="subsection-title">同じシリーズの作品</h2>
-          <a class="subsection-more" href={seriesGroup.path}>「{seriesGroup.name}」の{seriesGroup.items.length}本を見る</a>
-        </div>
-        <MiniShelf items={seriesWorks} />
-      </section>
+    {/* 100円のセール（少ない日は300円以下。2026-12-02 司令塔の頼み「11月のカテゴリーの報酬は、みな100円のセール作品」） */}
+    {cheapSale && (
+      <MoreShelf
+        id="cheap-sale-title"
+        title={cheapSale.kind === '100' ? '100円のセール' : '300円以下のセール'}
+        items={cheapSale.items}
+        note={saleNote}
+        saleEnd={saleEndOf}
+        moreHref={SALE_PATH}
+        moreLabel="セールの作品をすべて見る"
+      />
     )}
 
-    {related.length > 0 && (
+    {/* VR（VR作品ではないページは、ここ。出演者の VR 作品か、セール中の VR 作品） */}
+    {!VR_POS_TOP && vrMore && (
+      <MoreShelf
+        id="vr-more-title"
+        title={vrMore.kind === 'cast' ? `${vrMore.name}のVR作品` : 'セール中のVR作品'}
+        items={vrMore.items}
+        vr
+        note={vrMore.kind === 'sale' ? saleNote : () => ''}
+        saleEnd={vrMore.kind === 'sale' ? saleEndOf : () => ''}
+        moreHref={VR_POS_TOP ? '' : vrFloorHref}
+        moreLabel="VR見放題の売り場へ"
+        button={VR_POS_TOP && vrFloorHref ? { href: vrFloorHref, label: 'VR見放題の作品を見る' } : null}
+      />
+    )}
+
+    {relatedLeft.length > 0 && (
       <section class="subsection" aria-labelledby="related-title" data-vr-group>
         <h2 id="related-title" class="subsection-title">同じ出演者・メーカーの作品</h2>
-        <MiniShelf items={related} />
+        <MiniShelf items={relatedLeft} />
       </section>
     )}
 
-    {genrePop.items.length > 0 && (
+    {genrePopLeft.length > 0 && (
       <section class="subsection" aria-labelledby="genre-pop-title" data-vr-group>
         <div class="subsection-head">
           <h2 id="genre-pop-title" class="subsection-title">「{genrePop.genre}」で人気の作品</h2>
           {tagByName.get(genrePop.genre) && <a class="subsection-more" href={tagByName.get(genrePop.genre).path}>ジャンルのページへ</a>}
         </div>
-        <MiniShelf items={genrePop.items} />
+        <MiniShelf items={genrePopLeft} />
       </section>
     )}
 
