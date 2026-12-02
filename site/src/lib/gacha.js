@@ -29,6 +29,19 @@ export function isMinorTitle(title) {
   return MINOR_TITLE_WORDS.some((w) => low.includes(w.toLowerCase())) || MINOR_CENSORED.test(norm) || MINOR_CENSORED.test(raw);
 }
 
+// 学生を思わせる設定のジャンル（FANZA のジャンル名そのまま。2026-12-02 しょーくん OK「学生を思わせる設定の作品は、ランキング・おすすめ・棚・読み物・まとめで前に出さない」）。
+// 女子大生（大学生＝大人）・美少女・ミニ系（見た目）は入れない。女教師・家庭教師は学校や生徒の場面が多いので入れる
+export const SCHOOL_GENRES = ['女子校生', '学園もの', '制服', '学生服', 'セーラー服', 'ブレザー', '体操着・ブルマ', 'スクール水着', 'ルーズソックス', '家庭教師', '女教師'];
+
+/** 学生を思わせる設定の作品か: タイトルが未成年・学生を連想させる（isMinorTitle）か、ジャンルに SCHOOL_GENRES がある。
+ * こちらから前に出す所（ランキング・おすすめ・棚・読み物・まとめ）では出さない。作品ページ・一覧・検索からは消さない（2026-12-02） */
+export function isSchoolSetting(item) {
+  if (!item) return false;
+  if (isMinorTitle(item.title)) return true;
+  const genres = Array.isArray(item.genres) ? item.genres : [];
+  return genres.some((g) => SCHOOL_GENRES.includes(String(g).normalize('NFKC').trim()) || SCHOOL_GENRES.includes(String(g).trim()));
+}
+
 const rankOf = (i) => bestRank(i.popAll ?? null, i.popNew ?? null) ?? Infinity;
 
 /**
