@@ -42,7 +42,7 @@ console.log('■ 100円のセール');
 const cheap = M.cheapSaleShelf(items, sale, today, { item: cur });
 check('110円以下・終わったセール・発売前・この作品・学生の作品は入らない（c1・c2・c3 の3本で「100円」）', cheap && cheap.kind === '100' && cheap.items.map((i) => i.cid).join() === 'c1,c2,c3' && cheap.total === 3, JSON.stringify(cheap));
 const cheap300 = M.cheapSaleShelf(items, sale, today, { item: cur, exclude: new Set(['c1']) });
-check('100円が3本に足りなければ「300円以下」', cheap300 && cheap300.kind === '300' && cheap300.items.map((i) => i.cid).join() === 's2,s3,c2,c3', JSON.stringify(cheap300?.items.map((i) => i.cid)));
+check('100円が3本に足りなければ「300円以下」（4本あっても3本＝段をそろえる）', cheap300 && cheap300.kind === '300' && cheap300.items.map((i) => i.cid).join() === 's2,s3,c2' && cheap300.total === 4, JSON.stringify(cheap300?.items.map((i) => i.cid)));
 check('どちらも足りなければ null', M.cheapSaleShelf(items, sale, today, { exclude: new Set(['c1', 'c2', 's2', 's3']) }) === null);
 
 console.log('■ VR');
@@ -62,6 +62,9 @@ check('セール中の VR 作品が3本以上なら、それを人気の順に�
 const tv2 = M.topVrShelf(vrItems, vrItems, { ...vrSale, byCid: new Map() }, today, addDays);
 check('セールが少なければ、最近30日の VR 作品を人気の順に（順位の無い作品・古い作品・学生の作品は除く）', tv2 && tv2.kind === 'new' && tv2.items.map((i) => i.cid).join() === 'a2,a3,a1', JSON.stringify(tv2));
 check('どちらも3本に足りなければ null', M.topVrShelf([], vrItems.slice(0, 2), { ...vrSale, byCid: new Map() }, today, addDays) === null);
+
+console.log('■ 棚の本数');
+check('6本以上は6本・3〜5本は3本・2本以下はそのまま', [1, 2, 3, 4, 5, 6, 7, 9].map((n) => M.fitRow(Array.from({ length: n }, (_, k) => k)).length).join() === '1,2,3,3,3,6,6,6');
 
 console.log('■ 作品の下の1行');
 check('「◯%OFF・◯円」・値段が無ければ空', M.saleNote({ sale: { price: 210, listPrice: 300 } }) === '30%OFF・210円' && M.saleNote({ sale: { price: null } }) === '' && M.saleNote({}) === '');

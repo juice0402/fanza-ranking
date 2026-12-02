@@ -33,11 +33,17 @@ function saleList(all, sale, today) {
 
 const usable = (i, item, exclude) => i.cid !== item?.cid && !exclude.has(i.cid);
 
+// 棚の本数は、スマホの3列・パソコンの6列で段がそろうように 6本か3本（2本以下はそのまま）。4〜5本の棚は、下の段に1〜2本だけ残って見えるため（12/2 の写真）
+export const fitRow = (items, max = MORE_SHELF_MAX) => {
+  const list = items.slice(0, max);
+  return list.length >= 6 ? list.slice(0, 6) : list.length >= 3 ? list.slice(0, 3) : list;
+};
+
 /** 出演者のセール中の作品: 出演者の順に見て、セール中の作品（この作品・exclude を除く）がある最初の人の棚 { name, items }。なければ null */
 export function castSaleShelf(item, all, sale, today, { exclude = new Set(), max = MORE_SHELF_MAX } = {}) {
   const { byName } = saleList(all, sale, today);
   for (const name of item.actress ?? []) {
-    const items = (byName.get(name) ?? []).filter((i) => usable(i, item, exclude)).slice(0, max);
+    const items = fitRow((byName.get(name) ?? []).filter((i) => usable(i, item, exclude)), max);
     if (items.length) return { name, items };
   }
   return null;
@@ -51,7 +57,7 @@ export function cheapSaleShelf(all, sale, today, { item = null, exclude = new Se
   const { list } = saleList(all, sale, today);
   for (const [kind, limit] of [['100', ONE_COIN_MAX], ['300', CHEAP_SALE_MAX]]) {
     const hit = list.filter((i) => i.sale.price && i.sale.price <= limit && usable(i, item, exclude));
-    if (hit.length >= CHEAP_SALE_MIN) return { kind, items: hit.slice(0, max), total: hit.length };
+    if (hit.length >= CHEAP_SALE_MIN) return { kind, items: fitRow(hit, max), total: hit.length };
   }
   return null;
 }
@@ -64,11 +70,10 @@ export function vrShelf(item, groupOf, all, sale, today, { exclude = new Set(), 
   for (const name of item?.actress ?? []) {
     const items = (groupOf(name)?.items ?? [])
       .filter((i) => i.vr && i.dateKey <= today && usable(i, item, exclude) && !isSchoolSetting(i))
-      .sort(byPopular)
-      .slice(0, max);
-    if (items.length) return { kind: 'cast', name, items };
+      .sort(byPopular);
+    if (items.length) return { kind: 'cast', name, items: fitRow(items, max) };
   }
-  const items = saleList(all, sale, today).list.filter((i) => i.vr && usable(i, item, exclude)).slice(0, max);
+  const items = fitRow(saleList(all, sale, today).list.filter((i) => i.vr && usable(i, item, exclude)), max);
   return items.length ? { kind: 'sale', name: '', items } : null;
 }
 
@@ -88,12 +93,11 @@ export const TOP_VR_RECENT_DAYS = 30; // トップの VR の棚: セール中の
  * recent: 毎日の更新で載せた作品（curated）。addDays: 日付の足し算（lib/items.js）
  */
 export function topVrShelf(all, recent, sale, today, addDays, { max = MORE_SHELF_MAX } = {}) {
-  const onSale = saleList(all, sale, today).list.filter((i) => i.vr).slice(0, max);
+  const onSale = fitRow(saleList(all, sale, today).list.filter((i) => i.vr), max);
   if (onSale.length >= CHEAP_SALE_MIN) return { kind: 'sale', items: onSale };
   const from = addDays(today, -TOP_VR_RECENT_DAYS);
   const items = recent
     .filter((i) => i.vr && i.dateKey <= today && i.dateKey >= from && popularity(i) !== Infinity && !isSchoolSetting(i))
-    .sort(byPopular)
-    .slice(0, max);
-  return items.length >= CHEAP_SALE_MIN ? { kind: 'new', items } : null;
+    .sort(byPopular);
+  return items.length >= CHEAP_SALE_MIN ? { kind: 'new', items: fitRow(items, max) } : null;
 }
