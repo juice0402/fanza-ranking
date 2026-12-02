@@ -2,10 +2,10 @@
 // 画面に依存しない（tests/test_yomimono.mjs）。データは data/yomimono.json（Claude が scripts/claude_yomimono.py の list → 書く → apply で書く）。
 // 読み物の下に、テーマの作品の棚（人気・評価・いまセール中・新作と予約。毎日のビルドで入れかわる）を自動で並べる。
 // テーマに入る作品の決まり（matchesTheme）は、道具（claude_yomimono.py）と同じ: テーマのジャンルのどれかが付いている作品か、テーマの言葉のどれかを題に含む作品。
-// こちらから案内する欄なので、未成年を連想させる題（isMinorTitle）と、無理やり・犯罪を思わせる題（yomimono-exclude.json の title_words）の作品は出さない。
+// こちらから案内する欄なので、未成年を連想させる題（isMinorTitle）・学生を思わせる設定の作品（isSchoolSetting。2026-12-02）と、無理やり・犯罪を思わせる題（yomimono-exclude.json の title_words）の作品は出さない。
 // 外す言葉の一覧は yomimono-exclude.json だけに書く（道具も同じファイルを読む）
 import exclude from './yomimono-exclude.json' with { type: 'json' };
-import { isMinorTitle } from './gacha.js';
+import { isMinorTitle, isSchoolSetting } from './gacha.js';
 import { bestRank } from './popularity.js';
 import { REVIEW_SHELF_MIN, ratedShelf } from './reviews.js';
 import { SALE_PATH, offPercent, onSaleItems } from './sale.js';
@@ -35,6 +35,9 @@ export function isExcludedTitle(title) {
   const raw = String(title ?? '');
   return isMinorTitle(raw) || YOMIMONO_TITLE_WORDS.some((w) => raw.includes(w));
 }
+
+/** 読み物の棚・厳選に出さない作品か: 出さない題（isExcludedTitle）か、学生を思わせる設定の作品（isSchoolSetting。2026-12-02。道具の is_excluded と同じ決まり） */
+export const isExcludedWork = (work) => isSchoolSetting(work) || isExcludedTitle(work?.title);
 
 /** その作品がテーマに入るか（道具と同じ決まり）: テーマのジャンルのどれかが付いている、またはテーマの言葉のどれかを題に含む */
 export function matchesTheme(work, theme) {
@@ -113,8 +116,8 @@ export function sourceRel(url) {
   return FANZA_HOSTS.some((h) => host === h || host.endsWith(`.${h}`)) ? 'sponsored nofollow noopener noreferrer' : 'nofollow noopener';
 }
 
-/** テーマの作品（出さない題の作品は除く） */
-export const themeWorks = (works, theme) => works.filter((w) => matchesTheme(w, theme) && !isExcludedTitle(w.title));
+/** テーマの作品（出さない作品は除く） */
+export const themeWorks = (works, theme) => works.filter((w) => matchesTheme(w, theme) && !isExcludedWork(w));
 
 const rankOf = (i) => bestRank(i.popAll ?? null, i.popNew ?? null) ?? Infinity;
 const byNewest = (a, b) => b.dateKey.localeCompare(a.dateKey) || (a.cid < b.cid ? -1 : a.cid > b.cid ? 1 : 0);
@@ -155,10 +158,10 @@ export function yomimonoShelves(works, theme, { today = '', sale = null, saleWor
   ];
 }
 
-/** 厳選の作品: [{ why, item }]（見つからない作品・出さない題の作品は飛ばす）。byCid: cid → 作品 */
+/** 厳選の作品: [{ why, item }]（見つからない作品・出さない作品は飛ばす）。byCid: cid → 作品 */
 export const resolvePicks = (picks, byCid) => picks
   .map((p) => ({ why: p.why, item: byCid.get(p.cid) }))
-  .filter((p) => p.item && !isExcludedTitle(p.item.title));
+  .filter((p) => p.item && !isExcludedWork(p.item));
 
 /**
  * ページを作る読み物（棚が1つでもあるものだけ）: 読み物に shelves（中身のある棚だけ）・picks（[{ why, item }]）・tags（関係するジャンルのページ [{ name, path }]）・vr を足したもの。

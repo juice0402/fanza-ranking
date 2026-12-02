@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import * as P from '../site/src/lib/profiles.js';
 import { normalizeItems } from '../site/src/lib/items.js';
+import { isSchoolSetting } from '../site/src/lib/gacha.js';
 
 let pass = 0, fail = 0;
 const check = (name, cond, detail = '') => {
@@ -283,6 +284,13 @@ check('FANZAで最初の作品の年（4けた）・作品数の幅で絞る（�
 check('並び順: FANZAの作品の多い順・最初の作品が新しい順/古い順（年表の無い人は後ろ）', mNames({ sort: 'fanza' }) === 'あいうえ' && mNames({ sort: 'first_new' }) === 'いあうえ' && mNames({ sort: 'first_old' }) === 'あいうえ');
 const mq = S.parseQuery('?era=20-24,xx&bt=ab,A&bp=%E6%9D%B1%E4%BA%AC%E9%83%BD&first=2015-2020&total=300-&sort=first_new');
 check('URL の条件の読み書き（年代・血液型・出身地・最初の作品の年・作品数・並び順）', mq.era === '20-24' && mq.bt === 'A,AB' && mq.bp === '東京都' && mq.first === '2015-2020' && mq.total === '300-' && mq.sort === 'first_new' && S.buildQuery(mq) === '?era=20-24&first=2015-2020&total=300-&bt=A%2CAB&bp=%E6%9D%B1%E4%BA%AC%E9%83%BD&sort=first_new' && S.parseQuery('?bp=x').bp === '' && S.hasNumericFilter({ bt: 'O' }) && S.hasNumericFilter({ bp: '東京都' }) && !S.hasNumericFilter({ bp: 'x' }));
+
+console.log('\n■ 学生を思わせる設定の作品は前に出さない（2026-12-02。lib/data.js が渡す skip と同じ形）');
+{
+  const siteItem = new Map([['mida00812', { cid: 'mida00812', title: '二位になる', genres: ['女子校生'] }]]);
+  const sRk = P.rankingForDisplay(rankRaw, today, new Set(), (r) => isSchoolSetting(siteItem.get(r.cid) ?? r));
+  check('売れ筋（トップの TOP3 の代わり）: このサイトの作品はジャンルでも見て入れない・順位は 1,2,3… にそろえる', sRk && sRk.items.map((x) => `${x.rank}:${x.cid}`).join() === '1:ipzz00977,2:juvr00281,3:extra1', sRk && sRk.items.map((x) => `${x.rank}:${x.cid}`).join());
+}
 
 console.log(`\n=== ${pass}/${pass + fail} 合格 ===`);
 process.exit(fail ? 1 : 0);

@@ -76,6 +76,13 @@ def is_minor_title(title):
     return _cc_mod.title_block_reason({"title": str(title or "")}) == "minor"
 
 
+def is_school(x):
+    """学生を思わせる設定の作品か（scripts/claude_comments.py の is_school_setting。site/src/lib/gacha.js の isSchoolSetting とテストで突き合わせ済み）。
+    ランキング・おすすめ・棚・読み物・まとめでは出さない（2026-12-02）。作品のデータ（title・genres）を渡す。無ければ False"""
+    is_minor_title("")  # claude_comments.py を読みこむ
+    return isinstance(x, dict) and _cc_mod.is_school_setting(x)
+
+
 def check(name, cond, detail=""):
     print(("  ✅ " if cond else "  ❌ ") + name + (f"  → {detail}" if (detail and not cond) else ""))
     if not cond:
@@ -563,10 +570,10 @@ else:
         check(f"{week}: 記事の構造化データ（Article）の公開日がデータの written と同じ", len(art) == 1 and art[0].get("datePublished") == r["written"], art[:1])
         check(f"{week}: sitemap に入っていて lastmod が公開日", f"/weekly/{week}/" in sm_paths and lastmod_of.get(f"/weekly/{week}/") == sm_day(r["written"]), lastmod_of.get(f"/weekly/{week}/"))
         check(f"{week}: 本数は「当サイトで紹介した」数と分かる書き方（FANZA全体の発売本数と誤解されない）", html.count("当サイトで紹介した") >= 2 and "FANZA全体の発売本数ではありません" in html, html.count("当サイトで紹介した"))
-        # 注目の作品は、こちらから勧める欄なので、未成年を連想させるタイトルの作品は出さない（2026-10-07）
-        minor_picks = [q["cid"] for q in (r.get("picks") or []) if isinstance(q, dict) and q.get("cid") in valid and is_minor_title(valid[q["cid"]].get("title"))]
+        # 注目の作品は、こちらから勧める欄なので、未成年を連想させるタイトル・学生を思わせる設定の作品は出さない（2026-10-07・2026-12-02）
+        minor_picks = [q["cid"] for q in (r.get("picks") or []) if isinstance(q, dict) and q.get("cid") in valid and is_school(valid[q["cid"]])]
         picked = [q["cid"] for q in (r.get("picks") or []) if isinstance(q, dict) and q.get("cid") in valid and q["cid"] not in minor_picks]
-        check(f"{week}: 未成年を連想させるタイトルの作品は、注目の作品のカードに出さない", all(f'href="{item_href(c)}"' not in re.sub(r'<section class="section" aria-labelledby="week-list-title">[\s\S]*', "", html) for c in minor_picks), minor_picks)
+        check(f"{week}: 未成年を連想させるタイトル・学生を思わせる設定の作品は、注目の作品のカードに出さない", all(f'href="{item_href(c)}"' not in re.sub(r'<section class="section" aria-labelledby="week-list-title">[\s\S]*', "", html) for c in minor_picks), minor_picks)
         check(f"{week}: 注目の作品（{len(picked)}件）へのリンクが記事にある", all(f'href="{item_href(c)}"' in html for c in picked), [c for c in picked if f'href="{item_href(c)}"' not in html][:3])
         if picked:
             notes_ = [str(q.get("note", "")).strip() for q in r["picks"] if isinstance(q, dict) and q.get("cid") in picked]
@@ -609,7 +616,7 @@ for r in months_raw if isinstance(months_raw, list) else []:
     check(f"{ym}: sitemap の lastmod が公開日より前でない", lastmod_of.get(f"/month/{ym}/", "") >= r["written"], lastmod_of.get(f"/month/{ym}/"))
     check(f"{ym}: 説明文(description)は記事の導入文から", r["lead"].strip()[:20] in htmllib.unescape(re.search(r'<meta name="description" content="([^"]*)"', html).group(1)))
     picked = [q["cid"] for q in (r.get("picks") or []) if isinstance(q, dict) and q.get("cid") in valid and str(everything.get(q["cid"], {}).get("date", ""))[:7] == ym
-              and not is_minor_title(valid[q["cid"]].get("title"))]
+              and not is_school(valid[q["cid"]])]
     check(f"{ym}: 注目の作品（{len(picked)}件）のカード", body_.count('<article class="pick-card">') == len(picked) and all(f'href="{item_href(c)}"' in body_ for c in picked),
           body_.count('<article class="pick-card">'))
     trend_ = str(r.get("trend") or "").strip()
@@ -667,7 +674,8 @@ for _slug, _p in sorted(yomi_pages.items()):
     _bad_t = [t_ for t_ in _titles if yomi_excluded(re.sub(r"^\d+", "", t_))]
     check(f"{_slug}: 棚・厳選に、未成年を連想させる題・外す言葉を含む題の作品が無い（{len(_titles)}本）", _titles and not _bad_t, _bad_t[:2])
     # 厳選: データの作品のうち、見つかって出してよい作品だけ（カードにひとことの理由）
-    _want = [q_ for q_ in (_a.get("picks") or []) if isinstance(q_, dict) and q_.get("cid") in everything and not yomi_excluded(everything[q_["cid"]].get("title"))]
+    _want = [q_ for q_ in (_a.get("picks") or []) if isinstance(q_, dict) and q_.get("cid") in everything and not yomi_excluded(everything[q_["cid"]].get("title"))
+             and not is_school(everything[q_["cid"]])]  # 学生を思わせる設定の作品も出さない（lib/yomimono.js の isExcludedWork。2026-12-02）
     check(f"{_slug}: 厳選の作品（{len(_want)}本）のカードと、ひとことの理由", _raw.count('<article class="pick-card">') == len(_want)
           and all(str(q_.get("why", "")).strip()[:12] in _html for q_ in _want))
     # 構造化データ: Article（公開日＝書いた日）・BreadcrumbList（トップ / 読み物 / 題）・説明文はデータの description
@@ -1194,7 +1202,8 @@ if isinstance(rk_raw, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(rk_raw.ge
     gap = (datetime.date.fromisoformat(JST_TODAY) - datetime.date.fromisoformat(rk_raw["date"])).days
     rk_fresh = gap <= 7
     for r in rk_raw["items"]:
-        if isinstance(r, dict) and re.fullmatch(r"[A-Za-z0-9_\-]+", str(r.get("cid", ""))) and str(r.get("title", "")).strip() and fanza_https(r.get("url"), FANZA_LINK):
+        if isinstance(r, dict) and re.fullmatch(r"[A-Za-z0-9_\-]+", str(r.get("cid", ""))) and str(r.get("title", "")).strip() and fanza_https(r.get("url"), FANZA_LINK) \
+                and not is_school(everything.get(str(r["cid"])) or {"title": str(r.get("title", "")).strip()}):  # 学生を思わせる設定の作品は入れない（lib/data.js。2026-12-02）
             rk_items.append(r)
     rk_items = rk_items[:6]  # 売れ筋は、VR作品を隠したときの差し替え用に、6本まで持つ（画面に出すのは先頭の3本）
 # トップの検索欄: 作品検索のページ（/search/）へ、キーワード（q）を送る。JavaScript が無くても動く（ふつうのフォーム）
@@ -1204,7 +1213,8 @@ check("トップの見出しは「きょうのFANZA新作」で、更新した�
 
 # TOP3: この1週間に発売された作品を、新着の人気順に6本（画面に出すのは先頭の3本）。まだ無いときは売れ筋（ranking.json）で代わりにする
 _top_from = (datetime.date.fromisoformat(JST_TODAY) - datetime.timedelta(days=7)).isoformat()
-want_top = sorted((c for c in everything if c in pop_new and _top_from <= str(everything[c]["date"])[:10] <= JST_TODAY),
+# 学生を思わせる設定の作品は入れない（lib/topics.js の topEntries。2026-12-02）
+want_top = sorted((c for c in everything if c in pop_new and _top_from <= str(everything[c]["date"])[:10] <= JST_TODAY and not is_school(everything[c])),
                   key=lambda c: (pop_new[c], -int(str(everything[c]["date"])[:10].replace("-", "")), c))[:6]
 home_sections = [t for t in tags(home_html, "section") if t.get("id") == "ranking"]
 medal_cells = [(m.group(1), m.group(2), m.group(3)) for m in re.finditer(r'<li class="medal-cell([^"]*)"([^>]*)>(.*?)</li>', home_html, re.S)]
@@ -1442,10 +1452,10 @@ for c in sorted((c for c in everything if c in pop_new and pop_new[c] <= 100 and
     for g in dict.fromkeys(everything[c].get("genres") or []):
         if g in _tag_genres and g != "ベスト・総集編":
             sc, n, ok_ = _gboard.get(g, (0, 0, False))
-            _gboard[g] = (sc + 101 - pop_new[c], n + 1, ok_ or not is_minor_title(everything[c].get("title")))
-            if not is_minor_title(everything[c].get("title")):
+            _gboard[g] = (sc + 101 - pop_new[c], n + 1, ok_ or not is_school(everything[c]))
+            if not is_school(everything[c]):
                 _gcand[g] = _gcand.get(g, 0) + 1
-# 上から3つのうち、札の表紙に使える作品（未成年を連想させるタイトルでない作品）が無いジャンルは出さない（site/src/lib/topics.js の hotGenres と同じ）
+# 上から3つのうち、札の表紙に使える作品（未成年を連想させるタイトル・学生を思わせる設定でない作品）が無いジャンルは出さない（site/src/lib/topics.js の hotGenres と同じ）
 want_genres = [g for g, v in sorted(_gboard.items(), key=lambda kv: (-kv[1][0], -kv[1][1], kv[0]))[:3] if v[2]]
 genre_m = re.search(r'<ol class="hot-genres">(.*?)</ol>', home_html, re.S)
 got_genres = [htmllib.unescape(re.sub(r"<[^>]+>", "", n)) for n in re.findall(r'<span class="genre-name"><span class="visually-hidden">[^<]*</span>(.*?)</span>', genre_m.group(1), re.S)] if genre_m else []
@@ -1551,7 +1561,7 @@ if gacha_m:
     import claude_comments as _cc
     gacha_rows = json.loads(gacha_m.group(1))
     bad_gacha = [r.get("c") for r in gacha_rows if r.get("c") not in paged or not has_comment(everything.get(r.get("c"), {})) or str(everything[r["c"]]["date"])[:10] > JST_TODAY
-                 or _cc.title_block_reason(everything[r["c"]]) == "minor" or bool(r.get("v")) != is_vr_raw(everything[r["c"]]) or bool(r.get("o")) != is_solo_raw(everything[r["c"]]) or not fanza_https(r.get("i"), DMM)]
+                 or _cc.is_school_setting(everything[r["c"]]) or bool(r.get("v")) != is_vr_raw(everything[r["c"]]) or bool(r.get("o")) != is_solo_raw(everything[r["c"]]) or not fanza_https(r.get("i"), DMM)]
     check(f"運命の作品: 候補（{len(gacha_rows)}本。80本まで）は、ひとことコメントと作品ページのある発売済みの作品だけ・未成年を連想させるタイトルは入れない・VR・単体作品の印が合う", 3 <= len(gacha_rows) <= 80 and not bad_gacha, bad_gacha[:3])
     gacha_sec = re.search(r'<section id="gacha".*?</section>', home_html, re.S)
     check("運命の作品: 見出し「運命の作品」・窓が3つ・「まわす」ボタン（候補がそろうまで押せない）・はじめから出ている（あとから出てきて下がずれないように。JavaScript が使えないときだけ CSS で隠す）・スクリプト（gacha.js）がある",
@@ -1563,7 +1573,7 @@ else:
 
 # 今週のデビュー作: きょうまでの7日間に発売された「デビュー作品」を、新着の人気順に6本（出すのは3本。残りは差し替え用）
 _wk_from = (datetime.date.fromisoformat(JST_TODAY) - datetime.timedelta(days=6)).isoformat()
-want_debut = sorted((c for c in everything if "デビュー作品" in (everything[c].get("genres") or []) and _wk_from <= str(everything[c]["date"])[:10] <= JST_TODAY and not is_minor_title(everything[c].get("title"))),
+want_debut = sorted((c for c in everything if "デビュー作品" in (everything[c].get("genres") or []) and _wk_from <= str(everything[c]["date"])[:10] <= JST_TODAY and not is_school(everything[c])),
                     key=lambda c: (pop_new.get(c, float("inf")), -int(str(everything[c]["date"])[:10].replace("-", "")), c))[:6]
 debut_cells = [(m.group(1), m.group(2), m.group(3)) for m in re.finditer(r'<li class="debut-cell([^"]*)"([^>]*)>(.*?)</li>', home_html, re.S)]
 if want_debut:
@@ -2513,7 +2523,8 @@ check("ジャンルのページに、過激な行為・未成年を連想させ�
 print("\n■ 人気ランキング")
 JST_DAY = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime("%Y-%m-%d")
 _from = (datetime.date.fromisoformat(JST_DAY) - datetime.timedelta(days=7)).isoformat()  # 新着は1週間（lib/popularity.js の NEW_RANK_DAYS）
-want_new = sorted((c for c in everything if c in pop_new and _from <= str(everything[c]["date"])[:10] <= JST_DAY),
+# ランキングなので、学生を思わせる設定の作品は並べない（1位から順に番号をふり直す。2026-12-02）
+want_new = sorted((c for c in everything if c in pop_new and _from <= str(everything[c]["date"])[:10] <= JST_DAY and not is_school(everything[c])),
                   key=lambda c: (pop_new[c], -int(str(everything[c]["date"])[:10].replace("-", "")), c))[:100]
 want_all = sorted((c for c in everything if all_rank_of(c) and str(everything[c]["date"])[:10] <= JST_DAY),
                   key=lambda c: (all_rank_of(c), -int(str(everything[c]["date"])[:10].replace("-", "")), c))[:100]
@@ -2533,6 +2544,14 @@ for path_, want, label in (("ranking/index.html", want_new, "新着の人気順"
           and all(o is None or o == w for o, w in zip(order, want)), (len(cells), len(want), order[:3], want[:3]))
     has_noindex = 'name="robots" content="noindex' in read_raw(f)
     check(f"{label}: 作品が無い・コメントのある作品が1本も無いときだけ noindex", has_noindex == (not want or not any(has_comment(everything[c]) for c in want)))
+# 学生を思わせる設定の作品（未成年を連想させるタイトル・女子校生・制服・女教師 などのジャンル）は、こちらから前に出さない（2026-12-02 運営者 OK）。
+# トップ（TOP3・話題・発売中・予約・デビュー作・10円セールの案内）と新着の人気ランキングの作品カードの、作品ページへのリンクで確かめる（作品ページ・一覧・検索には残す）
+_front_bad = []
+for _fp_ in ("index.html", os.path.join("ranking", "index.html")):
+    _ff_ = os.path.join(DIST, _fp_)
+    if os.path.isfile(_ff_):
+        _front_bad += [(_fp_, c_) for c_ in dict.fromkeys(re.findall(r'href="/(?:item|w)/([A-Za-z0-9_-]+)/"', read_raw(_ff_))) if is_school(everything.get(c_))]
+check("トップ・新着の人気ランキングの作品カードに、学生を思わせる設定の作品（作品のデータのタイトル・ジャンルで見る）が無い", not _front_bad, _front_bad[:3])
 check("ヘッダーに人気ランキングへのリンクがある", 'href="/ranking/"' in home_html)
 redirects_ = read(os.path.join(DIST, "_redirects")) if os.path.isfile(os.path.join(DIST, "_redirects")) else ""
 check("全体の人気ランキングのページは無く、sitemap にも無く、古いURLは新着の人気ランキングへ移す（_redirects）",
@@ -2565,7 +2584,8 @@ for _r in (_sale.get("extra") if isinstance(_sale, dict) and isinstance(_sale.ge
     if (isinstance(_r, dict) and isinstance(_r.get("k"), int) and 0 <= _r["k"] < len(_camps) and isinstance(_r.get("r"), int) and _r["r"] >= 1
             and isinstance(_r.get("c"), str) and _r["c"] not in _item_cids and _r["c"] not in _extra_seen and str(_camps[_r["k"]].get("title", "")).strip()
             and re.match(r"^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$", str(_camps[_r["k"]].get("end", ""))) and str(_r.get("t") or "").strip() and re.match(r"^\d{4}-\d{2}-\d{2}", str(_r.get("d") or ""))
-            and re.match(r"^https://([a-z0-9-]+\.)*(dmm\.co\.jp|dmm\.com|fanza\.co\.jp)/", str(_r.get("u") or "")) and not is_minor_title(str(_r.get("t")))):
+            and re.match(r"^https://([a-z0-9-]+\.)*(dmm\.co\.jp|dmm\.com|fanza\.co\.jp)/", str(_r.get("u") or ""))
+            and not is_school({"title": str(_r.get("t")), "genres": list(_r.get("g") or [])})):  # 学生を思わせる設定の作品も入れない（2026-12-02）
         _extra_seen.add(_r["c"])
         _extra_rows.append(_r)
 _works_rows = [(r, everything[r["c"]]) for r in _sale_rows + _extra_rows if r.get("c") in everything] + [
@@ -2576,6 +2596,8 @@ _camp_works = {k: [x for r, x in _works_rows if r["k"] == k] for k in want_camps
 # 本数: 人気順の上位5万本で数えた本数（n）があれば、そちら（lib/sale.js の saleGroups の total と同じ）
 _camp_count = {k: max(len(_camp_works[k]), _camps[k]["n"] if isinstance(_camps[k].get("n"), int) and _camps[k]["n"] > 0 else 0) for k in want_camps}
 _camp_order = sorted(want_camps, key=lambda k: (str(_camps[k]["end"]), -_camp_count[k], str(_camps[k]["title"])))
+# 特集ごとに並べる作品・表紙は、学生を思わせる設定の作品を除いたもの（lib/sale.js の saleGroups。本数・まとめは全部から。2026-12-02）
+_camp_front = {k: [x for x in _camp_works[k] if not is_school(x)] for k in want_camps}
 _content_genres = set(_tag_genres) - {"ベスト・総集編"}
 
 
@@ -2698,7 +2720,7 @@ if want_camps:
         if f"{end_label(str(camp['end']))}まで・{_camp_count[k]:,}本" not in strip_tags(inner): card_problems.append("いつまで・本数")
         if (f'<span class="camp-soon">{tag_}</span>' in inner) != bool(tag_) or (not tag_ and "camp-soon" in inner): card_problems.append("きょう・あすの札")
         if (strip_tags(maker_line.group(1)) if maker_line else "") != (f"メーカー：{want_maker}" if makers_ else ""): card_problems.append(("メーカー", strip_tags(maker_line.group(1)) if maker_line else ""))
-        if not 1 <= len(covers_) <= 3 or vr_flags != sorted(vr_flags) or any(not fanza_https(dict(re.findall(r'(\w+)="([^"]*)"', img)).get("src", ""), ["dmm.co.jp", "fanza.co.jp"]) for _, img in covers_): card_problems.append("表紙")
+        if not (1 if _camp_front[k] else 0) <= len(covers_) <= 3 or vr_flags != sorted(vr_flags) or any(not fanza_https(dict(re.findall(r'(\w+)="([^"]*)"', img)).get("src", ""), ["dmm.co.jp", "fanza.co.jp"]) for _, img in covers_): card_problems.append("表紙")
         if (sticker.group(1) if sticker else "") != (f"{off_.group(1)}%OFF" if off_ else ""): card_problems.append("値引きの札")
         if card_problems:
             bad_card.append((camp["title"], card_problems))
@@ -2782,7 +2804,7 @@ for slug_, title_ in want_camp_slugs.items():
         in_name_ = bool(mo_) and f"{mo_}%OFF" in _ud.normalize("NFKC", title_).upper()
         if not t_.startswith(f"{title_}の対象作品【") or "まで】" not in t_ or (mo_ and ((f"最大{mo_}%OFF" in t_) == in_name_)):
             here.append(("タイトル", t_))
-        if "shelf-cell" not in html_ or 'data-sale-over="' not in raw_ or not sale_js_ok(raw_):
+        if ("shelf-cell" not in html_ and any(_camp_front[k] for k in ks_)) or 'data-sale-over="' not in raw_ or not sale_js_ok(raw_):
             here.append("作品・終わったときの印")
     else:
         if "いまは開催していません" not in html_ or not noidx or "shelf-cell" in html_:
@@ -2846,9 +2868,9 @@ for pth in actress_pages:
     name_ = h1_[: -len("の新作・出演作品")] if h1_.endswith("の新作・出演作品") else ""
     cids_ = _works_of.get(name_, [])
     up_ = any(str(everything[c].get("date", ""))[:10] > JST_TODAY for c in cids_)
-    # 次の新作・セール中の作品の欄は、未成年を連想させるタイトルの作品を入れない（タイトルの「予約」は、全部の作品で決める）
-    up_next_ = any(str(everything[c].get("date", ""))[:10] > JST_TODAY and not is_minor_title(everything[c].get("title")) for c in cids_)
-    sale_ = any(c in _on_sale and str(everything[c].get("date", ""))[:10] <= JST_TODAY and not is_minor_title(everything[c].get("title")) for c in cids_)
+    # 次の新作・セール中の作品の欄は、未成年を連想させるタイトル・学生を思わせる設定の作品を入れない（タイトルの「予約」は、全部の作品で決める）
+    up_next_ = any(str(everything[c].get("date", ""))[:10] > JST_TODAY and not is_school(everything[c]) for c in cids_)
+    sale_ = any(c in _on_sale and str(everything[c].get("date", ""))[:10] <= JST_TODAY and not is_school(everything[c]) for c in cids_)
     # セールのデータに出演者が入っている、このサイトに無い作品も入れる（2026-10-27）
     sale_ = sale_ or any(name_ in (r.get("a") or []) and r["k"] in _live_k and r["c"] not in everything and str(r.get("d") or "")[:10] <= JST_TODAY for r in _extra_rows)
     t_ = re.search(r"<title>(.*?)</title>", raw_, re.S)
@@ -2961,8 +2983,8 @@ for pth in maker_pages:
     cids_ = _maker_works.get(name_, [])
     works_ = [everything[c] for c in cids_]
     up_ = any(str(x.get("date", ""))[:10] > JST_TODAY for x in works_)
-    up_next_ = any(str(x.get("date", ""))[:10] > JST_TODAY and not is_minor_title(x.get("title")) for x in works_)
-    sale_ = any(c in _on_sale and str(everything[c].get("date", ""))[:10] <= JST_TODAY and not is_minor_title(everything[c].get("title")) for c in cids_)
+    up_next_ = any(str(x.get("date", ""))[:10] > JST_TODAY and not is_school(x) for x in works_)
+    sale_ = any(c in _on_sale and str(everything[c].get("date", ""))[:10] <= JST_TODAY and not is_school(everything[c]) for c in cids_)
     cast_ = _top_counts([a for x in works_ if len(_cast(x)) <= 4 for a in dict.fromkeys(_cast(x))], limit=6, minimum=2)
     genres_ = _top_counts([g for x in works_ for g in set(x.get("genres") or []) if g in _content_genres], limit=8)
     t_ = re.search(r"<title>(.*?)</title>", raw_, re.S)
@@ -3036,6 +3058,11 @@ for pth in _item_pages:
         here.append("小さな表紙の棚の本数")
     if len(set(shelf_links)) != len(shelf_links) or item_href(cid_) in shelf_links:
         here.append("棚の重なり・その作品自身")
+    # 次の新作・人気の順に・小さな表紙の棚に、学生を思わせる設定の作品を並べない（いま開いているその作品のページは消さない。2026-12-02）
+    _go_links = shelf_links + [h_ for sec_ in walks_ + ([nx.group(1)] if nx else []) for h_ in re.findall(r'href="(/(?:item|w)/[^"]+/)"', sec_)]
+    _school_links = [h_ for h_ in _go_links if is_school(everything.get(h_.strip("/").split("/")[-1]))]
+    if _school_links:
+        here.append(("学生を思わせる設定の作品", _school_links[:2]))
     if here:
         bad_stay.append((cid_, here))
 check(f"作品ページ（{len(_item_pages)}ページ）の次に見るもの: セール中の作品だけに札（と sale.js）・運命の作品（/data/gacha.json・その作品を除く）・小さな表紙の棚は3つまで・どれも6本まで・同じ作品が2つの棚に出ない・人気の順に（2人ぶんまで・何本めか・前と次の1〜2行）・未成年を連想させるタイトルを出さない",
@@ -3087,9 +3114,9 @@ try:
     _gacha_rows = json.load(open(_gj, encoding="utf-8"))
 except (OSError, ValueError):
     _gacha_rows = None
-check("運命の作品の候補のファイル（/data/gacha.json）: 3〜80本・作品ページのある発売済みの作品・未成年を連想させるタイトルは無い",
+check("運命の作品の候補のファイル（/data/gacha.json）: 3〜80本・作品ページのある発売済みの作品・未成年を連想させるタイトル・学生を思わせる設定の作品は無い",
       isinstance(_gacha_rows, list) and 3 <= len(_gacha_rows) <= 80 and all(r.get("c") in everything and str(everything[r["c"]].get("date", ""))[:10] <= JST_TODAY
-                                                                         and os.path.isfile(item_file(r["c"])) and not is_minor_title(everything[r["c"]].get("title")) for r in _gacha_rows),
+                                                                         and os.path.isfile(item_file(r["c"])) and not is_school(everything[r["c"]]) for r in _gacha_rows),
       (len(_gacha_rows) if isinstance(_gacha_rows, list) else _gacha_rows))
 # お気に入りを目立たせる（運営者の希望「リピーターをつけたい」。2026-10-06）: 出演者・メーカーのページの見出しの下に、黄色のお気に入りのボタン
 _lead_missing = [os.path.relpath(p_, DIST) for p_ in (actress_pages + maker_pages) if not re.search(r'<button[^>]*class="fav-btn fav-btn-lead"[^>]*data-off="お気に入り（新作をお知らせ）"', read_raw(p_))]
@@ -3720,9 +3747,11 @@ for _fk in _FD.FLOORS:
               and not css_has(".type-block .medals", r"max-width"))
     # セールごと（ゲーム）・割引ごと（同人）のページ（運営者の希望「セールの充実」。2026-10-09）: 対象が3本以上のものだけ
     _released = [x for x in _fshow if str(x["date"])[:10] <= JST_TODAY]
+    # セールのページに並べる作品は、学生を思わせる設定の作品を除いたもの（lib/data.js の floorSalePageGroups。2026-12-02）
+    _released_sp = [x for x in _released if not is_school(x)]
     _camp_floor = bool(_FD.FLOORS[_fk].get("campaign_calls"))
     if _fk == "game":
-        _tagc = Counter(t_ for x in _released for t_ in _cnames(x["sales"], 8) if "セール" in t_ and not re.search(r"クーポン|還元", t_))
+        _tagc = Counter(t_ for x in _released_sp for t_ in _cnames(x["sales"], 8) if "セール" in t_ and not re.search(r"クーポン|還元", t_))
         _sp_want = {_cslug(t_) for t_, n_ in _tagc.items() if n_ >= 3}
     elif _camp_floor:
         # 素人・アニメ・成人映画: キャンペーンの名前ごと（このサイトの作品のキャンペーン＋floor_sale.json のこのサイトに無い対象作品。3本以上。2026-10-12）
@@ -3730,13 +3759,13 @@ for _fk in _FD.FLOORS:
         _fsd = (_FSL.load(_FSL.PATH).get(_fk) or {}) if os.path.isfile(_FSL.PATH) else {}
         _own_c = {x["cid"] for x in _fshow}
         _ok_name = lambda t_: bool(t_) and _tbr({"title": t_}) != "minor"  # noqa: E731
-        _campc = Counter(x["campaign"]["title"] for x in _released if x.get("campaign") and _ok_name(x["campaign"]["title"]))
+        _campc = Counter(x["campaign"]["title"] for x in _released_sp if x.get("campaign") and _ok_name(x["campaign"]["title"]))
         _campc.update(r_["campaign"]["title"] for r_ in _fsd.get("extra", [])
                       if r_["cid"] not in _own_c and str(r_["date"])[:10] <= JST_TODAY and _ok_name(r_["campaign"]["title"])
-                      and not any(_tbr({"title": t_}) == "minor" for t_ in [r_["title"], *r_["genres"], r_["maker"], *r_["actress"]] if t_))
+                      and not any(_tbr({"title": t_}) == "minor" for t_ in [r_["title"], *r_["genres"], r_["maker"], *r_["actress"]] if t_) and not is_school(r_))
         _sp_want = {_cslug(t_) for t_, n_ in _campc.items() if n_ >= 3}
     else:
-        _offs = [min(99, int((1 - x["price"] / x["list_price"]) * 100 + 0.5)) for x in _released
+        _offs = [min(99, int((1 - x["price"] / x["list_price"]) * 100 + 0.5)) for x in _released_sp
                  if isinstance(x["price"], int) and isinstance(x["list_price"], int) and 0 < x["price"] < x["list_price"] < 10_000_000]
         _sp_want = {f"off{m_}" for m_ in (90, 70, 50) if sum(1 for o_ in _offs if o_ >= m_) >= 3}
     _sp_pages = {os.path.basename(os.path.dirname(p_)): p_ for p_ in glob.glob(os.path.join(DIST, _fk, "sale", "*", "index.html"))}
@@ -3806,7 +3835,9 @@ for _k in _TY.FLOOR_KEYS:
     _ty_want[_k] = [x["cid"] for x in (_ty.get(_k) or []) if isinstance(x, dict) and x.get("price") == 10
                     and not (re.match(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$", str(x.get("sale_end") or "")) and _ty_checked and x["sale_end"] < _ty_checked)
                     and str(x.get("date") or "")[:10] <= JST_TODAY and str(x.get("url") or "").startswith("https://")
-                    and not any(_tbr({"title": t_}) == "minor" for t_ in ([x.get("title") or ""] if _k == "video" else _ty_floor_texts(x)) if t_)]
+                    and not any(_tbr({"title": t_}) == "minor" for t_ in ([x.get("title") or ""] if _k == "video" else _ty_floor_texts(x)) if t_)
+                    # 学生を思わせる設定の作品は入れない（動画は、このサイトの作品データのジャンルでも見る。lib/ten-yen.js。2026-12-02）
+                    and not is_school(x) and not (_k == "video" and is_school(everything.get(str(x["cid"]))))]
 _ty_total = sum(len(v) for v in _ty_want.values())
 _ty_file = page_file("/sale/10yen/")
 _ty_html = read(_ty_file) if os.path.isfile(_ty_file) else ""

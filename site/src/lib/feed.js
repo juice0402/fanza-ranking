@@ -1,9 +1,9 @@
 // RSS（新着のお知らせの配信。運営者の希望「リピーターをつけたい」。2026-10-06。画面に依存しない。tests/test_feed.mjs）。
 // /feed.xml: 最近7日に発売された新作（ひとことコメントと作品ページのある作品だけ。新しい順に50本まで）
 // /weekly/feed.xml: 週のまとめ記事
-// こちらから配る案内なので、未成年を連想させるタイトルの作品は入れない。説明は文字だけ（HTMLは入れない）
+// こちらから配る案内なので、未成年を連想させるタイトル・学生を思わせる設定の作品（2026-12-02）は入れない。説明は文字だけ（HTMLは入れない）
 import { addDays, castLine, isDay, itemPagePath, SITE_NAME, SITE_URL, truncate } from './items.js';
-import { isMinorTitle } from './gacha.js';
+import { isSchoolSetting } from './gacha.js';
 import { endLabel } from './sale.js';
 
 export const FEED_PATH = '/feed.xml';
@@ -47,11 +47,11 @@ export function saleFeedItems(events, now, { limit = FEED_LIMIT, host = new URL(
     }));
 }
 
-/** 新作の配信に入れる作品: 最近 days 日（きょうまで）に発売・ひとことコメントと作品ページがある・未成年を連想させるタイトルでない。新しい順に limit 本 */
+/** 新作の配信に入れる作品: 最近 days 日（きょうまで）に発売・ひとことコメントと作品ページがある・学生を思わせる設定（未成年を連想させるタイトルも）でない。新しい順に limit 本 */
 export function newReleaseFeedItems(items, paged, today, { days = FEED_DAYS, limit = FEED_LIMIT } = {}) {
   const from = addDays(today, -(days - 1));
   return items
-    .filter((i) => i.dateKey >= from && i.dateKey <= today && paged.has(i.cid) && String(i.comment ?? '').trim() && !isMinorTitle(i.title))
+    .filter((i) => i.dateKey >= from && i.dateKey <= today && paged.has(i.cid) && String(i.comment ?? '').trim() && !isSchoolSetting(i))
     .sort((a, b) => b.dateKey.localeCompare(a.dateKey) || (a.popNew ?? Infinity) - (b.popNew ?? Infinity) || a.cid.localeCompare(b.cid))
     .slice(0, limit)
     .map((i) => ({

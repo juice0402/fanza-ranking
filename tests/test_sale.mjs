@@ -204,5 +204,20 @@ check('週の終わり: 火曜→その週の日曜・日曜→その日・月�
   check('今週終わる特集: きょう〜日曜だけ（終わったもの・来週・日時の無いものは入れない）', got === 'A,B', got);
   check('今週終わる特集: 日曜はその日に終わるものだけ', S.endingThisWeek(gs, '2026-11-01').map((g) => g.title).join(',') === 'B');
 }
+console.log('\n■ 学生を思わせる設定の作品は前に出さない（2026-12-02。lib/gacha.js の isSchoolSetting）');
+{
+  // メーカーA30％OFF（k=0）に a・b（b は「制服」のジャンル・いちばん人気）。並べる作品・表紙からは外し、本数・おもなメーカーなどは全部から数える
+  const sItems = [it('a', '2025-01-01', 50), it('b', '2026-01-01', 3, null, { genres: ['制服'] }), it('c', '2026-09-01', null, 2, { genres: ['女教師'] })];
+  const sg = S.saleGroups(sItems, sale, '2026-10-05');
+  const gA = sg.find((g) => g.k === 0);
+  check('セールのページ・トップの特集のカード（saleGroups）: 並べる作品と表紙に入れない・本数とメーカーは全部から', gA.items.map((i) => i.cid).join() === 'a' && gA.covers.map((i) => i.cid).join() === 'a'
+    && gA.total === 2 && gA.makers[0]?.count === 2, JSON.stringify({ items: gA.items.map((i) => i.cid), total: gA.total }));
+  const gC = sg.find((g) => g.k === 1);
+  check('並べる作品が無くなった特集も、特集そのもの（名前・本数・終わり）は残す（棚は出さない。ページの側）', gC && gC.items.length === 0 && gC.covers.length === 0 && gC.total === 1);
+  check('perGroup 0（数とカードだけ使う所）は、今までどおり作品を持たない', S.saleGroups(sItems, sale, '2026-10-05', 0).every((g) => g.items.length === 0) && S.saleGroups(sItems, sale, '2026-10-05', 0).find((g) => g.k === 0).covers.length === 1);
+  const sX = S.normalizeSale({ ...rawX, extra: [...rawX.extra, { c: 'x5', k: 0, p: 300, l: 980, r: 380, t: 'ふつうの題', u: 'https://al.fanza.co.jp/?x5', i: 'https://pics.dmm.co.jp/x5.jpg', d: '2018-01-01', m: 'メーカーC', a: [], g: ['ブレザー'] }] });
+  check('このサイトに無いセール中の作品（extras）にも、学生を思わせるジャンルの作品は入れない', sX.extras.map((i) => i.cid).join() === 'x1' && !sX.byCid.has('x5'));
+}
+
 console.log(`\n=== ${pass}/${pass + fail} 合格 ===`);
 process.exit(fail ? 1 : 0);

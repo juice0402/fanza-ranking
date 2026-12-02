@@ -2,6 +2,7 @@
 // 記事の本体（導入文・注目の作品）は、Claude が毎週月曜に書いて site/src/data/roundups.json に入れます。
 // 本数・メーカー別などの数字は、作品データから毎回自動で数えます（scripts/claude_roundups.py の week_stats と同じ数え方）。
 import { SITE_NAME, SITE_URL, addDays, dateParts, isDay, truncate } from './items.js';
+import { isSchoolSetting } from './gacha.js';
 
 export { addDays }; // 以前からここにあった名前（テストなどが使う）
 
@@ -49,13 +50,13 @@ export function roundupSummary(r, max = 70) {
 
 /**
  * トップの右の欄の「週のまとめ」に並べる、注目の作品の表紙（記事の順に、画像があってVRでない作品を n 本）。
- * VR作品を入れないのは、「VR作品を隠す」を押しても、ここの3枚の並びがくずれないように
+ * VR作品を入れないのは、「VR作品を隠す」を押しても、ここの3枚の並びがくずれないように。学生を思わせる設定の作品も使わない（前の記事のための守り。2026-12-02）
  */
 export function roundupCovers(r, items, n = 3) {
   const byCid = new Map(items.map((i) => [i.cid, i]));
   return (r?.picks ?? [])
     .map((p) => byCid.get(p.cid))
-    .filter((i) => i && i.image_url && !i.vr)
+    .filter((i) => i && i.image_url && !i.vr && !isSchoolSetting(i))
     .slice(0, n);
 }
 export const roundupPageTitle = (r) => `${roundupTitle(r)}｜${SITE_NAME}`;

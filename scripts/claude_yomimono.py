@@ -16,7 +16,8 @@ Claude はその数字を「話を支える材料」として少しだけ使い�
 
 テーマ: {"genres": [...], "keywords": [...]}。作品のジャンルにテーマのジャンルが1つでもあるか、
 作品の題にキーワードが1つでも入っていれば、そのテーマの作品（サイトの lib/yomimono.js も同じ決まり）。
-外す作品: 未成年を連想させる題（claude_comments.py の title_block_reason が "minor"）と、
+外す作品: 未成年を連想させる題（claude_comments.py の title_block_reason が "minor"）・学生を思わせる設定の作品
+（claude_comments.py の is_school_setting。ジャンルでも見る。2026-12-02）と、
 site/src/lib/yomimono-exclude.json の title_words のどれかが題に入っている作品。数（facts）には入れてよいが、
 選べる作品（candidates）と最初に見る5本（picks）には入れない。
 
@@ -248,9 +249,9 @@ def save_yomimono(data):
 # テーマと、外す作品
 # ------------------------------------------------------------------
 def is_excluded(item, words):
-    """読み物の候補から外す作品か（未成年を連想させる題・外す題の言葉が入った題）"""
+    """読み物の候補から外す作品か（未成年を連想させる題・学生を思わせる設定の作品・外す題の言葉が入った題。サイトの lib/yomimono.js の isExcludedWork と同じ）"""
     title = str(item.get("title") or "")
-    return cc.title_block_reason(item) == "minor" or any(w in title for w in words)
+    return cc.is_school_setting(item) or any(w in title for w in words)
 
 
 def normalize_theme(raw):

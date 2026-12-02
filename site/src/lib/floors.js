@@ -5,7 +5,7 @@
 import { DESC_MAX, calmName, cut, descLength, fit, priceBand } from './describe.js';
 import { reviewOf } from './reviews.js';
 import { FANZA_HOSTS, FANZA_LINK_HOSTS, WAIT_DIR, addDays, daysBetween, entitySlug, hasComment, isDay, resizedImage, safeHttpsUrl, smallImage } from './items.js';
-import { isMinorTitle } from './gacha.js';
+import { frontWorks, isMinorTitle, isSchoolSetting } from './gacha.js';
 import { bestOf } from './popularity.js';
 import { phraseZwsp } from './phrase.js';
 
@@ -316,7 +316,7 @@ export function normalizeFloorGenreTops(raw, byCid = {}) {
         const own = byCid[key]?.get(r.c);
         if (own) {
           seen.add(r.c);
-          items.push(own);
+          if (!isSchoolSetting(own)) items.push(own); // ランキングなので、学生を思わせる設定の作品は入れない（2026-12-02）
           continue;
         }
         const title = String(r.t ?? '').trim();
@@ -344,16 +344,20 @@ export function topGenres(items, limit = 8) {
   return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1)).slice(0, limit);
 }
 
-/** 作品ページの「同じサークル/ブランドの作品」（その作品を除いて、人気の高い順に limit 本） */
-export const sameMaker = (item, groupsById, limit = 6) => (item.maker ? (groupsById.get(item.maker.id)?.items ?? []) : []).filter((i) => i.cid !== item.cid).slice(0, limit);
+// ---------- こちらから前に出す所（ランキング・おすすめ・棚）では、学生を思わせる設定の作品（lib/gacha.js の isSchoolSetting）を並べない（2026-12-02）。
+// 作品ページ・一覧（ジャンル・サークル・月など）・作品検索からは消さない。売り場の作品は、集めるときに未成年を連想させる名前の作品を外してあるので、
+// ここで外れるのは「セーラー服」「スクール水着」などのジャンルの作品 ----------
 
-/** 作品ページの「○○で人気の作品」: その作品のいちばん上のジャンル（ほかの作品にも多いもの）で、人気の高い順に limit 本（exclude の作品は除く） */
+/** 作品ページの「同じサークル/ブランドの作品」（その作品を除いて、人気の高い順に limit 本。学生を思わせる設定の作品は除く） */
+export const sameMaker = (item, groupsById, limit = 6) => (item.maker ? (groupsById.get(item.maker.id)?.items ?? []) : []).filter((i) => i.cid !== item.cid && !isSchoolSetting(i)).slice(0, limit);
+
+/** 作品ページの「○○で人気の作品」: その作品のいちばん上のジャンル（ほかの作品にも多いもの）で、人気の高い順に limit 本（exclude の作品・学生を思わせる設定の作品は除く） */
 export function popularInFloorGenre(item, items, exclude = new Set(), limit = 6) {
   const counts = new Map();
   for (const i of items) for (const g of i.genres) counts.set(g, (counts.get(g) ?? 0) + 1);
   const genre = [...item.genres].filter((g) => GENRE_OK.has(g) && (counts.get(g) ?? 0) >= 4).sort((a, b) => counts.get(b) - counts.get(a))[0] ?? '';
   if (!genre) return { genre: '', items: [] };
-  const list = items.filter((i) => i.cid !== item.cid && !exclude.has(i.cid) && !i.upcoming && i.genres.includes(genre)).sort(byRank).slice(0, limit);
+  const list = items.filter((i) => i.cid !== item.cid && !exclude.has(i.cid) && !i.upcoming && i.genres.includes(genre) && !isSchoolSetting(i)).sort(byRank).slice(0, limit);
   return { genre, items: list };
 }
 
@@ -682,7 +686,7 @@ export const floorPeriodPath = (key, span) => `${floorRankingPath(key)}${span}/`
 /**
  * 週間・月間のランキング（hist: その売り場の人気の動きの記録 Map(cid → 記録)・day: データの日・days: 日数）。
  * → { list: [{ item, points, days: 上位300本に入った日数, best: 期間の中の最高順位 }], from: 数えはじめの日（記録の始まりより前にはしない）, to: day, recorded: 記録のある日数 }
- * 発売前の作品・いまこの売り場に無い作品は入れない（ページが無いため）
+ * 発売前の作品・いまこの売り場に無い作品は入れない（ページが無いため）。学生を思わせる設定の作品も並べない（記録のある日数には数える）
  */
 export function floorPeriodRanking(items, hist, day, days, limit = FLOOR_RANKING_LIMIT) {
   if (!isDay(day) || !hist || days < 1) return { list: [], from: '', to: '', recorded: 0 };
@@ -707,7 +711,7 @@ export function floorPeriodRanking(items, hist, day, days, limit = FLOOR_RANKING
         if (best === null || r < best) best = r;
       }
     }
-    if (points > 0) rows.push({ item, points, days: inDays, best });
+    if (points > 0 && !isSchoolSetting(item)) rows.push({ item, points, days: inDays, best });
   }
   rows.sort((a, b) => b.points - a.points || a.best - b.best || byRank(a.item, b.item));
   const first = [...recorded].sort()[0] ?? day;
@@ -805,7 +809,7 @@ export function normalizeFloorSale(raw, byCid = {}, today = '9999-12-31') {
     const rows = (Array.isArray(fl.extra) ? fl.extra : []).filter((r) => r && typeof r === 'object' && Number.isInteger(r.rank) && r.rank > 0);
     const ranks = Object.fromEntries(rows.map((r) => [String(r.cid), r.rank]));
     const extras = normalizeFloor({ items: rows, ranks }, key, today).items
-      .filter((i) => !i.upcoming && i.campaign && !minor(i.campaign.title) && i.image_url && !byCid[key]?.has(i.cid))
+      .filter((i) => !i.upcoming && i.campaign && !minor(i.campaign.title) && i.image_url && !byCid[key]?.has(i.cid) && !isSchoolSetting(i)) // セールの棚に出すだけなので、学生を思わせる設定の作品も入れない
       .map((i) => ({ ...i, external: true }));
     out[key] = { date: isDay(fl.date) ? fl.date : '', campaigns, extras };
   }
@@ -849,9 +853,9 @@ export function floorCampaignPages(items, key, meta) {
     .sort((a, b) => (a.end || '9999').localeCompare(b.end || '9999') || b.total - a.total || (a.name < b.name ? -1 : 1));
 }
 
-/** セールのページの「セール中の人気作品」（キャンペーンの売り場は、このサイトに無い対象作品も入れて、人気の高い順） */
+/** セールのページの「セール中の人気作品」（キャンペーンの売り場は、このサイトに無い対象作品も入れて、人気の高い順。学生を思わせる設定の作品は並べない） */
 export function floorSaleShelf(items, key, floorSale = null, limit = FLOOR_SALE_LIMIT) {
-  const own = floorSaleItems(items);
+  const own = floorSaleItems(frontWorks(items));
   if (!FLOORS[key]?.campaigns) return own.slice(0, limit);
   const have = new Set(own.map((i) => i.cid));
   return [...own, ...(floorSale?.[key]?.extras ?? []).filter((e) => !have.has(e.cid))].sort(byRank).slice(0, limit);
@@ -1001,9 +1005,10 @@ export function floorMove(hist, day, since = '') {
 
 /**
  * きょうの話題（売り場のトップの右の欄。動画の「きょうの話題」と同じ見た目）: 急上昇（3本まで）・新作で人気・セールで人気・予約で人気（ゲーム）。
- * [{ kind（動画の topic-○○ と同じ色の札）, label, item, text }]。文はデータで決まった形だけ
+ * [{ kind（動画の topic-○○ と同じ色の札）, label, item, text }]。文はデータで決まった形だけ。学生を思わせる設定の作品は入れない（順位も、それを除いた人気ランキングの順位）
  */
-export function floorTopics(items, histMap, day, limit = 6) {
+export function floorTopics(all, histMap, day, limit = 6) {
+  const items = frontWorks(all);
   const pos = new Map(floorRanking(items, Infinity).map((i, n) => [i.cid, n + 1]));
   const md = (d) => `${+d.slice(5, 7)}月${+d.slice(8, 10)}日`;
   const used = new Set();
@@ -1040,7 +1045,8 @@ const entityKeys = (item, by) => (by === 'maker' ? (item.maker ? [[String(item.m
  * items: 売り場の作品、by: 'maker'（サークル/ブランド）か 'author'（作家）。opts: { hist（人気の動きの記録 Map）, day（データの日）, pathOf(キー) → ページの場所 }。
  * → [{ key, name, path, score, count（上位300本の本数）, best（いちばん上の順位）, items（上位の作品3本）, rank, move（前日からの動き。数・'new'（初登場）・null（分からない）） }]
  */
-export function floorEntityRanking(items, by, { hist = null, day = '', pathOf = () => '' } = {}, limit = FLOOR_ENTITY_LIMIT) {
+export function floorEntityRanking(all, by, { hist = null, day = '', pathOf = () => '' } = {}, limit = FLOOR_ENTITY_LIMIT) {
+  const items = frontWorks(all); // 学生を思わせる設定の作品は数えない・表紙にも出さない（2026-12-02）
   const top = floorRanking(items, FLOOR_ENTITY_TOP);
   const rows = new Map();
   top.forEach((item, n) => {
@@ -1087,10 +1093,10 @@ export const moveLabel = (move) => (move === null || move === undefined ? '' : m
 export const FLOOR_GACHA_POOL = 80;
 /**
  * 運命の作品の候補（人気ランキングの上から、表紙のある作品を limit 本）: [{ c, h（作品ページの場所）, t, i（小さな表紙）, a（サークル/ブランドの1行）}]。
- * 未成年を連想させる作品は、もともと売り場に入れていない（normalizeFloor）
+ * 未成年を連想させる作品は、もともと売り場に入れていない（normalizeFloor）。学生を思わせる設定の作品も候補に入れない（2026-12-02）
  */
 export function floorGachaPool(items, limit = FLOOR_GACHA_POOL) {
-  return floorRanking(items, Infinity).filter((i) => i.image_url).slice(0, limit).map((i) => ({
+  return floorRanking(frontWorks(items), Infinity).filter((i) => i.image_url).slice(0, limit).map((i) => ({
     c: i.cid,
     h: floorItemPagePath(i),
     t: phraseZwsp(i.title),

@@ -92,5 +92,17 @@ check('このサイトの作品はそのまま・ほかは保存した形から�
   && kyo.items[0] === own && kyo.items[1].fanzaOnly && kyo.items[1].vr === true && kyo.items[1].actress.join() === '女優A' && kyo.items[1].genres.join() === '巨乳', kyo.items.map((i) => i.cid).join());
 check('FANZA以外のURL・画像の無い行・未成年を連想させるタイトル・同じ作品・日付の無いジャンル・作品の無いジャンルは捨てる', !gt.has('空') && !gt.has('日付なし') && [null, 'x', { genres: [] }].every((v) => I.normalizeGenreTops(v).size === 0));
 
+console.log('\n■ 学生を思わせる設定の作品は前に出さない（2026-12-02。lib/gacha.js の isSchoolSetting）');
+{
+  const sItems = items.map((i) => (i.cid === 's4' ? { ...i, genres: ['セーラー服'] } : i));
+  const sSeries = I.groupByEntry(sItems, 'series');
+  check('同じシリーズの作品（sameSeries）に入れない（シリーズの一覧には残る）', I.sameSeries(sItems[1], sSeries[0], 2).map((i) => i.cid).join() === 's1,s3' && sSeries[0].items.some((i) => i.cid === 's4'));
+  const sPop = pop.map((i) => (i.cid === 'p2' ? { ...i, genres: [...i.genres, '家庭教師'] } : i));
+  const sLists = I.genreTopLists(sPop, genres, '2026-10-07');
+  check('ジャンルの人気の一覧（genreTopLists。ジャンルのページの「人気の作品」・作品ページの「○○で人気」）に入れない', !sLists.get('人妻・主婦').some((i) => i.cid === 'p2') && sLists.get('人妻・主婦')[0]?.cid === 'p6', sLists.get('人妻・主婦').map((i) => i.cid).join());
+  const sGt = I.normalizeGenreTops({ genres: { 巨乳: { id: 2001, date: '2026-10-10', items: [gtRow('own1'), gtRow('f1')] } } }, new Map([['own1', { ...own, genres: ['巨乳', 'ブレザー'] }]]));
+  check('FANZA全体で人気の作品（normalizeGenreTops）: このサイトの作品はジャンルでも見て、学生の設定なら入れない', sGt.get('巨乳').items.map((i) => i.cid).join() === 'f1');
+}
+
 console.log(`\n=== ${pass}/${pass + fail} 合格 ===`);
 process.exit(fail ? 1 : 0);

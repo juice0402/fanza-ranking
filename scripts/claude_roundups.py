@@ -224,8 +224,8 @@ def period_trend(rows, prev_rows, pool, hist, start, end):
     genres = sorted(set(now) | set(before), key=lambda g: (-now.get(g, 0), -before.get(g, 0), g))[:TREND_GENRES]
     popular = []
     for x in pool:
-        # 未成年を連想させるタイトルの作品は入れない（サイトの「人気順で上位に入った作品」は、こちらから案内する欄のため。文と表を食い違わせない）
-        if not (start <= day_of(x) <= end) or x["cid"] not in hist or cc.title_block_reason(x) == "minor":
+        # 未成年を連想させるタイトル・学生を思わせる設定の作品（2026-12-02）は入れない（サイトの「人気順で上位に入った作品」は、こちらから案内する欄のため。文と表を食い違わせない）
+        if not (start <= day_of(x) <= end) or x["cid"] not in hist or cc.is_school_setting(x):
             continue
         st = rank_stats(hist[x["cid"]])
         if st:
@@ -340,7 +340,7 @@ def cmd_list(args):
                 "genres": [g for g in (x.get("genres") or []) if g in CONTENT_GENRES],
                 "debut": DEBUT_GENRE in (x.get("genres") or []),
                 "best_rank": (rank_stats(hist[x["cid"]]) or [None])[0] if x["cid"] in hist else None,
-                "no_pick": cc.title_block_reason(x) == "minor",
+                "no_pick": cc.is_school_setting(x),  # 未成年を連想させるタイトル・学生を思わせる設定の作品（2026-12-02）は選ばない
             } for x in rows]
     print(cc.dumps_lines(out))  # 1行に1件（Claude が読む量を減らす。2026-10-13）
 
@@ -431,7 +431,7 @@ def article_problems(article, items, roundups, today):
             continue
         if cid in seen_cids:
             add(where, f"cid「{cid}」が重複しています")
-        if cc.title_block_reason(by_cid[cid]) == "minor":
+        if cc.is_school_setting(by_cid[cid]):
             add(where, f"cid「{cid}」は注目の作品に選べません（list の no_pick: true。こちらから勧める欄のため）")
         seen_cids.add(cid)
         picked_rows.append(by_cid[cid])

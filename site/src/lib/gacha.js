@@ -1,8 +1,9 @@
 // 「運命の作品」（トップの発売中の新作の、きょうの日付の下。運営者の希望「上から見ていって、作品が決まらなかった人にオススメしたい」「スロットマシンみたいに3本」。2026-10-05）の候補づくり。
 // 画面に依存しない（tests/test_gacha.mjs）。ブラウザで3本えらぶ動き（スロット）は site/public/gacha.js。
 // 候補は、ひとことコメントのある・作品ページのある・発売済みの作品を、人気の高い順に GACHA_POOL 本まで。
-// 未成年を連想させるタイトルの作品は、候補に入れない（こちらから「おすすめ」として出すため。判定は scripts/claude_comments.py の
-// タイトルの見方（title_block_reason の "minor"）と同じ言葉の一覧。tests/test_gacha.mjs で突き合わせている）
+// 未成年を連想させるタイトルの作品・学生を思わせる設定の作品（isSchoolSetting。2026-12-02）は、候補に入れない（こちらから「おすすめ」として出すため。
+// タイトルの判定は scripts/claude_comments.py のタイトルの見方（title_block_reason の "minor"）と同じ言葉の一覧、ジャンルの一覧は is_school_setting と同じ。
+// tests/test_gacha.mjs で突き合わせている）
 import { castLine, smallImage, truncate } from './items.js';
 import { bestRank } from './popularity.js';
 import { namesPattern, phraseZwsp } from './phrase.js';
@@ -42,6 +43,9 @@ export function isSchoolSetting(item) {
   return genres.some((g) => SCHOOL_GENRES.includes(String(g).normalize('NFKC').trim()) || SCHOOL_GENRES.includes(String(g).trim()));
 }
 
+/** 前に出す所（ランキング・おすすめ・棚）に並べてよい作品だけ（学生を思わせる設定の作品を除く。並びはそのまま） */
+export const frontWorks = (items) => (Array.isArray(items) ? items : []).filter((i) => !isSchoolSetting(i));
+
 const rankOf = (i) => bestRank(i.popAll ?? null, i.popNew ?? null) ?? Infinity;
 
 /**
@@ -50,7 +54,7 @@ const rankOf = (i) => bestRank(i.popAll ?? null, i.popNew ?? null) ?? Infinity;
  */
 export function gachaPool(items, paged, today, limit = GACHA_POOL) {
   const picked = items
-    .filter((i) => i.comment && i.comment.trim() && paged.has(i.cid) && i.dateKey <= today && i.image_url && !isMinorTitle(i.title))
+    .filter((i) => i.comment && i.comment.trim() && paged.has(i.cid) && i.dateKey <= today && i.image_url && !isSchoolSetting(i))
     .sort((a, b) => rankOf(a) - rankOf(b) || b.dateKey.localeCompare(a.dateKey) || a.cid.localeCompare(b.cid))
     .slice(0, limit);
   const namesRe = namesPattern(picked.flatMap((i) => [...i.actress, i.maker]).filter((n) => n && n !== '不明'));

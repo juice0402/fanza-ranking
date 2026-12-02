@@ -3,7 +3,7 @@
 // 価格・期間は、その日の 0:05 ごろの情報（動画のセールが入れかわる10時のすぐあと＝10:17 にも読み直す。sale-refresh.yml）。変わることがあるので、画面には「○日時点」と「最新はFANZAで」を必ず添える。
 import { bestRank } from './popularity.js';
 import { addDays, daysBetween, entitySlug, isDay, normalizeItems } from './items.js';
-import { isMinorTitle } from './gacha.js';
+import { frontWorks, isMinorTitle, isSchoolSetting } from './gacha.js';
 
 export const SALE_PATH = '/sale/';
 export const SALE_GROUP_LIMIT = 12; // 1つのキャンペーンに並べる本数（人気の高い作品から）
@@ -53,7 +53,8 @@ export function normalizeSale(raw, siteCids = new Set()) {
     rankOf.set(r.c, r.r);
     rows.push({ cid: r.c, title: r.t, url: r.u, image_url: r.i, date: r.d, maker: r.m, actress: Array.isArray(r.a) ? r.a : [], genres: Array.isArray(r.g) ? r.g : [] });
   }
-  const extras = normalizeItems(rows).filter((i) => i.url && !isMinorTitle(i.title)).map((i) => ({ ...i, popAll: rankOf.get(i.cid), popNew: null, offsite: true }));
+  // このサイトに無いセール中の作品は、セールの棚に出すだけなので、学生を思わせる設定の作品も入れない（2026-12-02）
+  const extras = normalizeItems(rows).filter((i) => i.url && !isSchoolSetting(i)).map((i) => ({ ...i, popAll: rankOf.get(i.cid), popNew: null, offsite: true }));
   const keep = new Set(extras.map((i) => i.cid));
   for (const cid of rankOf.keys()) if (!keep.has(cid)) byCid.delete(cid);
   return { date: ok && /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date ?? '')) ? raw.date : '', campaigns, byCid, extras };
@@ -134,6 +135,8 @@ export function campaignCovers(sortedWorks, n = SALE_COVERS) {
 /**
  * キャンペーンごとのまとまり（終わりが近い順）。items: このサイトの作品（人気の高い順に、perGroup 本まで）。
  * 今日より前に終わったキャンペーンは入れない（データが古いとき用）。
+ * 並べる作品（items）と表紙（covers）には、学生を思わせる設定の作品を入れない（セールのページ・トップの特集のカードは、こちらから前に出す所のため。2026-12-02）。
+ * 本数（total）・割引・おもなメーカーなどは、全部の作品から数える
  * [{ k（キャンペーンの番号）, title, begin, end, items, total, covers, maxOff（値引きの分かる作品の、いちばん大きい割引。無ければ null）, makers, actresses, genres }]
  * （makers などは campaignSummary。全部の作品から数える）
  */
@@ -152,7 +155,8 @@ export function saleGroups(items, sale, today, perGroup = SALE_GROUP_LIMIT, { ge
       const sorted = [...g.items].sort(byPopular);
       const offs = sorted.map((i) => offPercent(i.sale.price, i.sale.listPrice)).filter(Boolean);
       // 本数: FANZAの人気順の上位5万本で数えた本数があれば、そちら（このサイトに無い作品は、特集ごとに48本までしか持たないため）
-      return { ...g, total: Math.max(sorted.length, g.count || 0), counted: (g.count || 0) >= sorted.length && g.count > 0, items: sorted.slice(0, perGroup), covers: campaignCovers(sorted), maxOff: offs.length ? Math.max(...offs) : null, ...campaignSummary(sorted, { genres }) };
+      const front = frontWorks(sorted);
+      return { ...g, total: Math.max(sorted.length, g.count || 0), counted: (g.count || 0) >= sorted.length && g.count > 0, items: front.slice(0, perGroup), covers: campaignCovers(front), maxOff: offs.length ? Math.max(...offs) : null, ...campaignSummary(sorted, { genres }) };
     })
     .sort((a, b) => a.end.localeCompare(b.end) || b.total - a.total || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0));
 }

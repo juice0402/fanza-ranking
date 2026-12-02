@@ -132,5 +132,22 @@ console.log('\n■ 身長とカップが近い女優（女優のページ。FANZ
   check('6人まで', T.bodyNeighborsOf('本人', prof['本人'], idx, { limit: 2 }).rows.length === 2);
 }
 
+console.log('\n■ 学生を思わせる設定の作品は前に出さない（2026-12-02。lib/gacha.js の isSchoolSetting）');
+{
+  const s = (cid, dateKey, actress, extra = {}) => w(cid, dateKey, actress, { genres: ['セーラー服'], ...extra });
+  const sWorks = { 花子: [w('h1', '2026-10-01', ['花子'], { popAll: 30 }), s('h2', '2026-10-20', ['花子']), w('h3', '2026-10-25', ['花子']), s('h4', '2026-09-01', ['花子'], { popAll: 1 }), w('h5', '2026-09-02', ['花子'], { popAll: 50 })] };
+  const sBy = new Map(Object.entries(sWorks).map(([n, items]) => [n, { name: n, path: '/actress/h/', items }]));
+  const h1 = sWorks.花子[0];
+  check('次の新作（nextWorksOf）に入れない', T.nextWorksOf(h1, sBy, today).items.map((i) => i.cid).join() === 'h3');
+  check('同じ出演者・メーカーの作品（relatedForPage）に入れない', !T.relatedForPage(h1, sWorks.花子, 6).some((i) => i.cid === 'h2' || i.cid === 'h4'));
+  check('人気の順に（walkList）並べない。いちばん人気でも飛ばす', T.walkList(h1, sWorks.花子, today).map((i) => i.cid).join() === 'h1,h5');
+  const h4 = sWorks.花子[3];
+  const own = T.castWalksOf(h4, sBy, today)[0];
+  check('いま開いているその作品のページでは、その作品だけ入れて位置を出す（ページは消さない）', own && own.at === 1 && own.total === 3 && own.next?.cid === 'h1', JSON.stringify(own && { at: own.at, total: own.total }));
+  check('いちばん人気の作品（topWorkOf。次の女優へ進む先）に選ばない', T.topWorkOf(sWorks.花子, today)?.cid === 'h1');
+  const sFloors = { photo: { items: [f('photo', 'sp1', { actress: ['花子'], genres: ['ルーズソックス'] }), f('photo', 'sp2', { actress: ['花子'] })] }, vr: { items: [] }, cinema: { items: [] }, doujin: { items: [] }, comic: { items: [] }, anime: { items: [] } };
+  check('ほかの売り場から（floorPicksFor）に選ばない（次に人気の作品を選ぶ）', T.floorPicksFor(w('x9', '2026-10-01', ['花子']), sFloors)[0]?.item.cid === 'sp2');
+}
+
 console.log(`\n=== ${pass}/${pass + fail} 合格 ===`);
 process.exit(fail ? 1 : 0);

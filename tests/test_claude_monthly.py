@@ -209,6 +209,18 @@ rejected("作品が少ない月", good_article(month="2026-09"), "満たない")
 rejected("月の形が違う", good_article(month="2026/10"), "YYYY-MM")
 rejected("記事の形が違う（リスト）", [g], "形")
 
+print("\n■ 学生を思わせる設定の作品（2026-12-02。ジャンルでも見る。claude_comments.py の is_school_setting）")
+school_items = make_items()
+for x in school_items:
+    if x["cid"] == "oc11":
+        x["genres"] = x["genres"] + ["スクール水着"]
+write_json(DATA, school_items)
+out_s = listing("--today", "2026-11-01")
+check("ジャンルが学生を思わせる設定（スクール水着 など）の作品も no_pick: true", out_s and sorted(x["cid"] for x in out_s["items"] if x["no_pick"]) == ["oc07", "oc11"],
+      out_s and [x["cid"] for x in out_s["items"] if x["no_pick"]])
+rejected("学生を思わせる設定の作品（no_pick）も、注目の作品に選べない", good_article(picks=g["picks"][:3] + [{"cid": "oc11", "note": g["picks"][3]["note"]}]), "選べません")
+fresh()
+
 print("\n■ 数字のチェックで、うっかり断らないもの")
 r = run("apply", article_file("ok_days.json", good_article(lead=g["lead"].replace("10月31日まで", "10月31日まで、4つの週に"))), "--dry-run", "--today", "2026-11-01")
 check("月の日（31日）・前の月（9月）・週の数は使える", r.returncode == 0, r.stdout + r.stderr)
