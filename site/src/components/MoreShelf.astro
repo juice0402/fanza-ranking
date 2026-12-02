@@ -1,0 +1,17 @@
+---
+// 作品ページの「次のページへの棚」1つ（2026-12-02。出演者のセール中の作品・100円のセール・VR。lib/more-shelves.js）。
+// 見出し（右に、もっと見るリンク）と小さな表紙の棚（MiniShelf）。vr: VR作品だけの棚（「VR作品を隠す」のときは棚ごと隠す＝section に data-vr）。
+// button: 棚の下のボタン（VR見放題の入口など。{ href, label }）。セールの棚は、終わりの時刻をすぎた作品をブラウザで隠す（saleEnd。/sale.js）
+import MiniShelf from './MiniShelf.astro';
+
+const { id, title, items, moreHref = '', moreLabel = '', note = () => '', saleEnd = () => '', vr = false, button = null } = Astro.props;
+---
+
+<section class="subsection" aria-labelledby={id} {...(vr ? { 'data-vr': 'true' } : { 'data-vr-group': '' })}>
+  <div class="subsection-head">
+    <h2 id={id} class="subsection-title">{title}</h2>
+    {moreHref && <a class="subsection-more" href={moreHref}>{moreLabel}</a>}
+  </div>
+  <MiniShelf items={items} note={note} saleEnd={saleEnd} keepVr={vr} />
+  {button && <p class="more"><a class="btn btn-quiet" href={button.href}>{button.label}</a></p>}
+</section>
