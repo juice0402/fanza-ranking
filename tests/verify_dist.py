@@ -2555,7 +2555,9 @@ check("作品を探すの1つ目は「新着の人気ランキング」（横い
 if find_nav:
     labels_ = [strip_tags(x) for x in re.findall(r'<a class="chip-link[^"]*" href="[^"]*">(.*?)</a>', find_nav.group(0))]
     want_ = ["新着の人気ランキング"] + (["ジャンル検索"] if 'href="/tag/"' in find_nav.group(0) else []) + ["女優検索", "メーカー検索"] + (["週のまとめ"] if rounds else []) + (["月のまとめ"] if 'href="/month/"' in find_nav.group(0) else [])
-    check("作品を探すのボタンの並びと名前: 新着の人気ランキング → ジャンル検索・女優検索・メーカー検索 → 週のまとめ（左）・月のまとめ（右）（運営者の希望。2026-10-05）", labels_ == want_, labels_)
+    # VR の入口（2026-12-02 司令塔の頼み）: VR作品（ジャンルのページ）・VR見放題（売り場）は、週のまとめ・月のまとめの行のあと
+    want_ += (["VR作品"] if re.search(r'class="chip-link" href="/tag/[^"]+/">VR作品<', find_nav.group(0)) else []) + (["VR見放題"] if os.path.isfile(os.path.join(DIST, "vr", "index.html")) else [])
+    check("作品を探すのボタンの並びと名前: 新着の人気ランキング → ジャンル検索・女優検索・メーカー検索 → 週のまとめ（左）・月のまとめ（右）→ VR作品・VR見放題（運営者の希望。2026-10-05・2026-12-02）", labels_ == want_, labels_)
 
 # セール・キャンペーン（/sale/。sale.json から。キャンペーンは終わりが近い順・終わったものはブラウザで隠す）
 print("\n■ セール・キャンペーン")

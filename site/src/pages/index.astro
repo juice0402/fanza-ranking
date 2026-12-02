@@ -171,7 +171,7 @@ const GACHA_MOVE_JS = moveJs('gacha', 'gacha-home', true);
           <h2 id="vr-entry-title" class="section-title">VR作品</h2>
           <p class="section-note">{vrTop.kind === 'sale' ? 'セール中のVR作品を人気の順に' : '最近30日のVR作品を人気の順に'}</p>
         </div>
-        <MiniShelf items={vrTop.items} keepVr note={vrTop.kind === 'sale' ? saleNote : () => ''} saleEnd={vrTop.kind === 'sale' ? (i) => (i.sale?.end ? endIso(i.sale.end) : '') : () => ''} />
+        <MiniShelf items={vrTop.items} note={vrTop.kind === 'sale' ? saleNote : () => ''} saleEnd={vrTop.kind === 'sale' ? (i) => (i.sale?.end ? endIso(i.sale.end) : '') : () => ''} />
         {vrFloorHref && <p class="more"><a class="btn btn-quiet" href={vrFloorHref}>VR見放題の作品を見る</a></p>}
       </section>
     )}
@@ -213,11 +213,11 @@ const GACHA_MOVE_JS = moveJs('gacha', 'gacha-home', true);
           {tagGroups.length > 0 && <a class="chip-link" href={TAG_INDEX_PATH}>ジャンル検索</a>}
           <a class="chip-link" href={ACTRESS_INDEX_PATH}>女優検索</a>
           <a class="chip-link" href={MAKER_INDEX_PATH}>メーカー検索</a>
-          {/* VR の入口（2026-12-02）: VR作品の一覧と、VR見放題の売り場 */}
-          {vrTagHref && <a class="chip-link" href={vrTagHref}>VR作品</a>}
-          {vrFloorHref && <a class="chip-link" href={vrFloorHref}>VR見放題</a>}
           {latestRoundup && <a class="chip-link only-narrow" href={weeklyPath(latestRoundup.week_start)}>週のまとめ</a>}
           {monthGroups.length > 0 && <a class="chip-link only-narrow" href={MONTH_INDEX_PATH}>月のまとめ</a>}
+          {/* VR の入口（2026-12-02）: VR作品の一覧と、VR見放題の売り場。スマホの「週のまとめ・月のまとめ」の行のあと（その行の並びは変えない） */}
+          {vrTagHref && <a class="chip-link" href={vrTagHref}>VR作品</a>}
+          {vrFloorHref && <a class="chip-link" href={vrFloorHref}>VR見放題</a>}
         </nav>
       </section>
       {hot.length > 0 && (
