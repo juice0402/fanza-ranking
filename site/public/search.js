@@ -57,6 +57,12 @@
   }
 
   // 画像・リンクとして使ってよいURLか（FANZA(DMM)の https だけ）。出演者検索（actress-search.js）と同じ決まり
+  // DMM のリンクのIDの末尾を、このページの種類にそろえる（ビルドが <html data-af="99X"> を付ける。lib/affiliate.js。2026-12-02）
+  function afUrl(url) {
+    var s = typeof document !== 'undefined' && document.documentElement ? document.documentElement.getAttribute('data-af') : '';
+    return url && /^99[0-9]$/.test(s || '') ? String(url).replace(/(af_id=[A-Za-z0-9_.]+-)990(?![0-9])/, '$1' + s) : url;
+  }
+
   function safeUrl(url, hosts) {
     if (typeof url !== 'string') return '';
     var m = /^https:\/\/([A-Za-z0-9.-]+)(?::\d{1,5})?(?:[/?#]|$)/.exec(url);
@@ -331,11 +337,11 @@
     if (!row || typeof row !== 'object' || !CID.test(String(row.c || ''))) return null;
     if (row.x === 1) {
       var t = typeof fanza === 'string' && fanza.split('{cid}').length === 2 ? fanza.split('{cid}').join(row.c) : '';
-      var url = safeUrl(t, FANZA_HOSTS);
+      var url = afUrl(safeUrl(t, FANZA_HOSTS));
       return url ? { href: url, external: true } : null;
     }
     if (row.u !== undefined) {
-      var u = safeUrl(row.u, FANZA_HOSTS);
+      var u = afUrl(safeUrl(row.u, FANZA_HOSTS));
       return u ? { href: u, external: true } : null;
     }
     // コメントのある作品（k: 1）は /item/、無い作品は /w/（lib/items.js の itemPagePath。2026-11-10）
@@ -357,6 +363,7 @@
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
+      afUrl: afUrl,
       needsMore: needsMore,
       rowLink: rowLink,
       moreRows: moreRows,
