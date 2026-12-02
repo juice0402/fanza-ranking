@@ -12,7 +12,7 @@ import { activeFloors, all, floorHasSale, floors, floorSalePageGroups, paged, sa
 import { FLOORS, floorPath, floorSaleHistoryPath, floorSaleItems, floorSalePath, priceNote, saleBadgeOf } from '../lib/floors.js';
 import { SALE_HISTORY_PATH, SALE_PATH, endIso, endLabel, offPercent, onSaleItems, saleBadge, salePriceNote } from '../lib/sale.js';
 import { SITE_NAME, SITE_URL, breadcrumbLd, filterAttrs } from '../lib/items.js';
-import { isMinorTitle } from '../lib/gacha.js';
+import { isSchoolSetting } from '../lib/gacha.js';
 import { inlineScript } from '../lib/assets.js';
 import {
   TEN_YEN_DEALS,
@@ -58,18 +58,18 @@ const otherPages = [
   ...tenYenFloors.filter((k) => k !== key).map((k) => ({ path: tenYenPath(k), label: `${TEN_YEN_NAMES[k]}の10円セール` })),
 ];
 
-// 開催していないあいだの「いま割引の大きい作品」（売り場ごとに6本。割引の大きい順・同じなら人気の高い順。こちらから案内する欄なので、未成年を連想させるタイトルは出さない）
+// 開催していないあいだの「いま割引の大きい作品」（売り場ごとに6本。割引の大きい順・同じなら人気の高い順。こちらから案内する欄なので、未成年を連想させるタイトル・学生を思わせる設定の作品は出さない。2026-12-02）
 const deals = live ? [] : keys.filter((k) => !hub || TEN_YEN_DEAL_KEYS.includes(k)).map((k) => {
   if (k === 'video') {
     const list = onSaleItems(all, sale, today)
-      .filter((i) => i.sale.price && !isMinorTitle(i.title))
+      .filter((i) => i.sale.price && !isSchoolSetting(i))
       .map((i) => ({ i, off: offPercent(i.sale.price, i.sale.listPrice) }))
       .sort((a, b) => b.off - a.off)
       .slice(0, TEN_YEN_DEALS)
       .map((x) => x.i);
     return { k, list, more: SALE_PATH };
   }
-  const list = (floors[k]?.items ?? []).filter((i) => !i.upcoming && i.off > 0).sort((a, b) => b.off - a.off || (a.rank ?? Infinity) - (b.rank ?? Infinity)).slice(0, TEN_YEN_DEALS);
+  const list = (floors[k]?.items ?? []).filter((i) => !i.upcoming && i.off > 0 && !isSchoolSetting(i)).sort((a, b) => b.off - a.off || (a.rank ?? Infinity) - (b.rank ?? Infinity)).slice(0, TEN_YEN_DEALS);
   return { k, list, more: floorSalePath(k) };
 }).filter((d) => d.list.length > 0);
 

@@ -4,7 +4,7 @@
 // 材料は、毎日の更新が集めたデータだけ（FANZA公式のAPIの人気順・予約の人気順・キャンペーン）。文は、データから決まった形で作る（評価の言葉は書かない）。
 import { FANZA_HOSTS, FANZA_LINK_HOSTS, RANKING_SHOWN, addDays, dateParts, daysBetween, isDay, isVrWork, safeHttpsUrl, truncate } from './items.js';
 import { bestRank, newRanking } from './popularity.js';
-import { isMinorTitle } from './gacha.js';
+import { frontWorks, isSchoolSetting } from './gacha.js';
 import { eventTopics } from './events.js';
 import { RANKING_MAX } from './profiles.js';
 import { weeklyPath } from './roundups.js';
@@ -59,8 +59,8 @@ export function normalizeToday(raw) {
   };
 }
 
-/** きょうの新着人気TOP3（VR作品を隠したときの差し替え用に TOP_DATA 本）。新着の人気順が無いあいだは [] */
-export const topEntries = (items, today, limit = TOP_DATA) => newRanking(items, today, limit);
+/** きょうの新着人気TOP3（VR作品を隠したときの差し替え用に TOP_DATA 本）。新着の人気順が無いあいだは []。学生を思わせる設定の作品は入れない（2026-12-02） */
+export const topEntries = (items, today, limit = TOP_DATA) => newRanking(frontWorks(items), today, limit);
 
 /**
  * 前の日からの順位の動き: { kind: 'up' | 'down' | 'same' | 'new', n（動いた数）, text（画面に出す短い文字）, label（読み上げ用） }。
@@ -132,8 +132,8 @@ export function hotGenres(items, today, { allowed, limit = HOT_GENRE_LIMIT }) {
     .sort((a, b) => b.score - a.score || b.count - a.count || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     .slice(0, limit)
     .map(({ works, ...r }) => {
-      // 札の表紙は、未成年を連想させるタイトルの作品を使わない（こちらから案内する欄のため。2026-10-06）
-      const ok = works.filter((w) => !isMinorTitle(w.title));
+      // 札の表紙は、未成年を連想させるタイトル・学生を思わせる設定の作品を使わない（こちらから案内する欄のため。2026-10-06・2026-12-02）
+      const ok = frontWorks(works);
       const fresh = ok.filter((w) => !used.has(w.cid));
       const top = fresh.find((w) => !w.vr) ?? fresh[0] ?? ok.find((w) => !w.vr) ?? ok[0] ?? null;
       if (top) used.add(top.cid);
@@ -151,7 +151,7 @@ export const BIRTHDAY_LIMIT = 3;
 export function weekDebuts(items, today, limit = DEBUT_DATA) {
   const from = addDays(today, -6);
   return items
-    .filter((i) => i.dateKey >= from && i.dateKey <= today && i.genres?.includes('デビュー作品') && !isMinorTitle(i.title)) // こちらから案内する欄なので、未成年を連想させるタイトルは入れない
+    .filter((i) => i.dateKey >= from && i.dateKey <= today && i.genres?.includes('デビュー作品') && !isSchoolSetting(i)) // こちらから案内する欄なので、未成年を連想させるタイトル・学生を思わせる設定の作品は入れない
     .sort((a, b) => (a.popNew ?? Infinity) - (b.popNew ?? Infinity) || b.dateKey.localeCompare(a.dateKey) || a.cid.localeCompare(b.cid))
     .slice(0, limit);
 }
@@ -208,9 +208,12 @@ export function buildTopics(ctx, limit = TOPICS_LIMIT) {
   // 作品の話題を1つ足す。candidates は大事な順の候補。まだ出していない先頭の作品を出し、それがVR作品なら、
   // VRでない次の候補を alt に付ける（「VR作品を隠す」を選んだ人には、こちらが出る）。どちらの作品も、ほかの話題には使わない
   // primaryOk: 話題そのもの（ふだん出す作品）に使える候補の条件（繰り上げの作品は、条件の外の候補からも探す）。
-  // きょうの話題は、こちらから案内する欄なので、未成年を連想させるタイトルの作品は、どの話題にも入れない（運命の作品と同じ。2026-10-06）
+  // きょうの話題は、こちらから案内する欄なので、未成年を連想させるタイトル・学生を思わせる設定の作品は、どの話題にも入れない（運命の作品と同じ。2026-10-06・2026-12-02）。
+  // 予約の人気順の作品（today.json）にはジャンルが無いので、このサイトの作品データのジャンルでも見る
+  const byCid = new Map(items.map((i) => [i.cid, i]));
+  const school = (i) => isSchoolSetting(i) || isSchoolSetting(byCid.get(i.cid));
   const pick = (candidates, make, primaryOk = () => true) => {
-    const free = candidates.filter((i) => !used.has(i.cid) && !isMinorTitle(i.title));
+    const free = candidates.filter((i) => !used.has(i.cid) && !school(i));
     const at = free.findIndex(primaryOk);
     if (at < 0) return;
     const topic = make(free[at]);
@@ -266,7 +269,7 @@ export function buildTopics(ctx, limit = TOPICS_LIMIT) {
   if (events) topics.push(...eventTopics(events, today, { faceOf, coverOf }));
 
   // セールで人気: いまセール中（値引きの分かる）の発売済みの作品の中で、人気（全体・新着の人気順の上のほう）がいちばん高い作品
-  // （運営者の希望「毎日の訪問に価値を」。2026-10-05。こちらから勧める話題なので、未成年を連想させるタイトルの作品は入れない）
+  // （運営者の希望「毎日の訪問に価値を」。2026-10-05。こちらから勧める話題なので、未成年を連想させるタイトル・学生を思わせる設定の作品は入れない）
   const saleInfo = (i) => {
     const s = sale.byCid.get(i.cid);
     const c = s && sale.campaigns[s.k];
@@ -274,7 +277,7 @@ export function buildTopics(ctx, limit = TOPICS_LIMIT) {
   };
   const rankOf = (i) => bestRank(i.popAll ?? null, i.popNew ?? null);
   const onSale = items
-    .filter((i) => i.dateKey <= today && rankOf(i) && saleInfo(i) && !isMinorTitle(i.title))
+    .filter((i) => i.dateKey <= today && rankOf(i) && saleInfo(i) && !isSchoolSetting(i))
     .sort((a, b) => rankOf(a) - rankOf(b) || b.dateKey.localeCompare(a.dateKey) || a.cid.localeCompare(b.cid));
   pick(onSale, (i) => {
     const s = saleInfo(i);
@@ -286,7 +289,7 @@ export function buildTopics(ctx, limit = TOPICS_LIMIT) {
 
   // 週のまとめ: 月曜に出た、前の週の新作のまとめ記事（出てから2日のあいだ）
   if (roundup && roundup.written <= today && daysBetween(today, roundup.written) <= 2) {
-    const first = nonVrFirst(roundup.picks.map((p) => items.find((i) => i.cid === p.cid)).filter((i) => i && !isMinorTitle(i.title)));
+    const first = nonVrFirst(roundup.picks.map((p) => items.find((i) => i.cid === p.cid)).filter((i) => i && !isSchoolSetting(i)));
     topics.push({
       kind: 'weekly', label: '週のまとめ', title: `${mdLabel(roundup.week_start)}〜${mdLabel(roundup.week_end)}の新作まとめ`, text: truncate(roundup.lead, 46),
       image: first ? first.image_url : '', face: '', vr: false, href: weeklyPath(roundup.week_start), external: false,
@@ -294,7 +297,7 @@ export function buildTopics(ctx, limit = TOPICS_LIMIT) {
   }
 
   // セールの話題は、その特集のページへ（無ければ、セールのページの、その特集の見出しへ）
-  const campaigns = saleGroups(items, sale, today, 0);
+  const campaigns = saleGroups(items, sale, today, 0, { front: true }); // 話題の表紙に、学生を思わせる設定の作品を使わない
   const saleTopic = (g, kind, label, text) => ({ kind, label, title: g.title, text, image: g.covers[0]?.image_url ?? '', face: '', vr: false, href: campaignHref(g), external: false, end: endIso(g.end) });
 
   // セール開始: きのう・きょう始まったキャンペーン（前の日の更新のあとに始まったもの）。このサイトの作品が SALE_NEW_MIN 本以上のうち、いちばん多いもの

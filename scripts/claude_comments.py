@@ -192,6 +192,23 @@ def title_block_reason(item):
     return ""
 
 
+# 学生を思わせる設定のジャンル（FANZA のジャンル名そのまま。サイトの site/src/lib/gacha.js の SCHOOL_GENRES と同じ一覧。tests/test_gacha.mjs で突き合わせている）。
+# 2026-12-02 運営者 OK「学生を思わせる設定の作品は、ランキング・おすすめ・棚・読み物・まとめで前に出さない」。
+# 女子大生（大学生＝大人）・美少女・ミニ系（見た目）は入れない。女教師・家庭教師は学校や生徒の場面が多いので入れる
+SCHOOL_GENRES = ["女子校生", "学園もの", "制服", "学生服", "セーラー服", "ブレザー", "体操着・ブルマ", "スクール水着", "ルーズソックス", "家庭教師", "女教師"]
+
+
+def is_school_setting(item):
+    """学生を思わせる設定の作品か: タイトルが未成年を連想させる（title_block_reason が "minor"）か、ジャンルに SCHOOL_GENRES がある。
+    読み物・まとめで前に出す作品（候補・注目の作品・人気の作品）には選ばない。コメントは今までどおり書く（サイトの isSchoolSetting と同じ決まり）"""
+    if not isinstance(item, dict):
+        return False
+    if title_block_reason(item) == "minor":
+        return True
+    genres = item.get("genres") if isinstance(item.get("genres"), list) else []
+    return any(unicodedata.normalize("NFKC", str(g)).strip() in SCHOOL_GENRES or str(g).strip() in SCHOOL_GENRES for g in genres)
+
+
 def safe_title(item):
     """Claude に見せてよいタイトル（見せないときは ""）。未成年を連想させるタイトルだけ見せない"""
     title = str(item.get("title") or "").strip()

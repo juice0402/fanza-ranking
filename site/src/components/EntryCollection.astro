@@ -1,7 +1,7 @@
 ---
 // シリーズ・レーベルのページの中身（/series/<id>/・/label/<id>/。運営者の希望「独自の価値を足す」→ シリーズ・レーベル別のページ。2026-10-07。lib/insights.js）。
 // メーカーのページと同じ形: 更新日・掲載作品の数・メーカー・出演・形式 → 次の新作 → セール中の作品 → 人気の作品（人気順の順位がある作品から6本）
-// → よく出ている女優 → 多いジャンル → 作品（新しい順）。こちらから案内する欄（次の新作・セール中・人気の作品）には、未成年を連想させるタイトルの作品を入れない
+// → よく出ている女優 → 多いジャンル → 作品（新しい順）。こちらから案内する欄（次の新作・セール中・人気の作品）には、未成年を連想させるタイトル・学生を思わせる設定の作品（2026-12-02）を入れない
 import Breadcrumb from './Breadcrumb.astro';
 import VrToggle from './VrToggle.astro';
 import DaySection from './DaySection.astro';
@@ -10,7 +10,7 @@ import OnSaleWorks from './OnSaleWorks.astro';
 import CastFaces from './CastFaces.astro';
 import MiniShelf from './MiniShelf.astro';
 import RatedShelf from './RatedShelf.astro';
-import { isMinorTitle } from '../lib/gacha.js';
+import { isSchoolSetting } from '../lib/gacha.js';
 import { actressByName, makerByName, contentGenres, readings, sale, tagByName, today } from '../lib/data.js';
 import { readingLine } from '../lib/kana.js';
 import { campaignSummary, onSaleItems } from '../lib/sale.js';
@@ -26,11 +26,11 @@ const listing = entityListing(group.items, ENTITY_LIST_LIMIT);
 const groups = groupByDate(listing.shown);
 const castRanked = rankedNames(group.items.flatMap((i) => i.actress), 12);
 const formats = formatsOf(group.items);
-const upcomingWorks = group.items.filter((i) => i.dateKey > today && !isMinorTitle(i.title)).sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.cid.localeCompare(b.cid));
-const saleWorks = onSaleItems(group.items, sale, today).filter((i) => !isMinorTitle(i.title));
+const upcomingWorks = group.items.filter((i) => i.dateKey > today && !isSchoolSetting(i)).sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.cid.localeCompare(b.cid));
+const saleWorks = onSaleItems(group.items, sale, today).filter((i) => !isSchoolSetting(i));
 // 人気の作品: 人気順の順位（全体・新着の上のほう）がある発売済みの作品から6本（作品が7本以上あるときだけ。少ないときは下の一覧で足りる）
 const popular = group.items.length >= 7
-  ? group.items.filter((i) => i.dateKey <= today && (i.popAll || i.popNew) && !isMinorTitle(i.title)).sort((a, b) => bestRank(a.popAll, a.popNew) - bestRank(b.popAll, b.popNew)).slice(0, 6)
+  ? group.items.filter((i) => i.dateKey <= today && (i.popAll || i.popNew) && !isSchoolSetting(i)).sort((a, b) => bestRank(a.popAll, a.popNew) - bestRank(b.popAll, b.popNew)).slice(0, 6)
   : [];
 const counted = campaignSummary(group.items, { genres: contentGenres, limit: 8 });
 const castFaces = counted.actresses.slice(0, 6);

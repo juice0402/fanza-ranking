@@ -219,6 +219,20 @@ check("外す言葉のファイルが読めなければ止まる", r.returncode 
 real = json.load(open(os.path.join(ROOT, "site", "src", "lib", "yomimono-exclude.json"), encoding="utf-8"))
 check("本物のファイルには title_words がある（痴漢・催眠など）", "痴漢" in real["title_words"] and "催眠" in real["title_words"])
 
+print("\n■ 学生を思わせる設定の作品（2026-12-02。ジャンルでも見る。claude_comments.py の is_school_setting）")
+fresh()
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import claude_yomimono as cy  # noqa: E402
+write_json(DATA, [dict(x, genres=x["genres"] + ["ブレザー"]) if x["cid"] == "xyz00007" else x for x in ALL if x["cid"] not in CATALOG_CIDS])
+o3, _ = listing("--slug", "ai-remaster")
+c3 = {c["cid"] for c in o3["candidates"]}
+check("ジャンルが学生を思わせる設定（ブレザー など）の作品も、選べる作品に入れない（テーマの本数には入る。外す作品の数に入る）",
+      "xyz00007" not in c3 and "xyz00006" in c3 and o3["facts"]["total"] == 12 and o3["facts"]["excluded"] == 3, (sorted(c3), o3["facts"]["excluded"]))
+check("道具の is_excluded は、サイトの isExcludedWork と同じ決まり（未成年を連想させる題・学生のジャンル・外す題の言葉）",
+      cy.is_excluded({"title": "ふつうの題", "genres": ["女教師"]}, []) and cy.is_excluded({"title": "女子校生の放課後", "genres": []}, [])
+      and cy.is_excluded({"title": "満員電車の痴漢", "genres": []}, ["痴漢"]) and not cy.is_excluded({"title": "ふつうの題", "genres": ["女子大生", "人妻・主婦"]}, ["痴漢"]))
+fresh()
+
 print("\n■ apply（点検して書き込む）")
 FILL = ["作品ページでは、サンプル動画で画面の様子を確かめられます。",
         "レビューの件数も作品ページに出ているので、星の数字とあわせて見ておくと判断しやすくなります。",

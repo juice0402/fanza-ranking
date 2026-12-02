@@ -13,7 +13,7 @@ import { RANKING_PATH, newRanking } from '../lib/popularity.js';
 import { SALE_ENDING_ITEMS, SALE_ENDING_PATH, SALE_HISTORY_PATH, SALE_PATH, endingThisWeek, isTenYenCampaign, saleGroups } from '../lib/sale.js';
 import { TEN_YEN_PATH, tenYenIndexable, tenYenPath } from '../lib/ten-yen.js';
 import { HINBAN_INDEX_MIN, HINBAN_PATH, hinbanPrefixes } from '../lib/hinban.js';
-import { isMinorTitle } from '../lib/gacha.js';
+import { frontWorks, isMinorTitle } from '../lib/gacha.js';
 import { MONTH_INDEX_PATH, TAG_INDEX_PATH } from '../lib/collections.js';
 import {
   ABOUT_PATH,
@@ -41,10 +41,10 @@ export function GET() {
     .map((p) => ({ path: p.path, lastmod: listLastmod(p.items, today) }));
   // 人気ランキング（作品が無い・コメントのある作品が1本も無いあいだは、ページが noindex なので入れない）
   const rankingPages = [
-    [RANKING_PATH, newRanking(all, today)],
+    [RANKING_PATH, newRanking(frontWorks(all), today)], // ページの側と同じく、学生を思わせる設定の作品を除いた並び（2026-12-02）
   ].filter(([, list]) => list.length > 0 && listIndexable(list)).map(([path]) => ({ path, lastmod: popularity.date || today }));
   // セール・キャンペーン（作品が無い・コメントのある作品が1本も無いあいだは、ページが noindex なので入れない）
-  const saleItems = saleGroups(saleWorks, sale, today).flatMap((g) => g.items);
+  const saleItems = saleGroups(saleWorks, sale, today, undefined, { front: true }).flatMap((g) => g.items); // ページの側と同じ（2026-12-02）
   if (saleItems.length > 0 && listIndexable(saleItems)) rankingPages.push({ path: SALE_PATH, lastmod: sale.date || today });
   // 今週終わるセール（2026-10-27。ページの側と同じ決まり）
   const endingItems = endingThisWeek(saleGroups(saleWorks, sale, today, SALE_ENDING_ITEMS), today).flatMap((g) => g.items);
@@ -71,9 +71,10 @@ export function GET() {
     const fl = floors[k];
     const out = [];
     const lastmod = fl.updated || today;
-    const hub = [...floorRanking(fl.items, FLOOR_HUB_SHOWN), ...floorSaleItems(fl.items, FLOOR_HUB_SHOWN), ...floorNewPopular(fl.items, today), ...floorUpcoming(fl.items)];
+    const front = frontWorks(fl.items); // ランキング・新作で人気・予約は、ページの側と同じく、学生を思わせる設定の作品を除いた並び（2026-12-02）
+    const hub = [...floorRanking(front, FLOOR_HUB_SHOWN), ...floorSaleItems(fl.items, FLOOR_HUB_SHOWN), ...floorNewPopular(front, today), ...floorUpcoming(front)];
     if (commented(hub)) out.push({ path: floorPath(k), lastmod });
-    if (commented(floorRanking(fl.items, FLOOR_RANKING_LIMIT))) out.push({ path: floorRankingPath(k), lastmod });
+    if (commented(floorRanking(front, FLOOR_RANKING_LIMIT))) out.push({ path: floorRankingPath(k), lastmod });
     const saleShown = floorSaleShelf(fl.items, k, floorSale, FLOOR_SALE_LIMIT).filter((i) => !i.external);
     if (floorHasSale(k) && commented(saleShown)) out.push({ path: floorSalePath(k), lastmod });
     const makers = floorMakerGroups[k].filter((g) => commented(g.items.slice(0, 60)));

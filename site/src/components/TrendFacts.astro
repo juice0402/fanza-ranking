@@ -2,16 +2,16 @@
 // 週・月のまとめ記事の「傾向」の数字（運営者の希望「ランキングの傾向・考察を加える」。2026-10-07）。
 // 記事と一緒に保存した、書いたときの数字（facts。lib/roundups.js の normalizeTrendFacts）だけを表にする（記事の文と食い違わないように）。
 // ① 発売・VR・デビュー作の本数と、前の期間との増減 → ② ジャンルの本数の横棒（いまと前の期間の2本。凡例つき・数字は文字で）
-// → ③ 新着の人気順で上位に入った作品（最高順位・10位以内の日数）。③は、こちらから案内する欄なので、未成年を連想させるタイトルの作品は入れない
+// → ③ 新着の人気順で上位に入った作品（最高順位・10位以内の日数）。③は、こちらから案内する欄なので、未成年を連想させるタイトル・学生を思わせる設定の作品（2026-12-02）は入れない
 import WorkRows from './WorkRows.astro';
 import { all, tagByName } from '../lib/data.js';
 import { deltaKind, deltaLabel, genreBars } from '../lib/roundups.js';
-import { isMinorTitle } from '../lib/gacha.js';
+import { isSchoolSetting } from '../lib/gacha.js';
 
 // facts: 数字、period: 「この週」「この月」、prev: 「前の週」「前の月」、asOf: 記事を書いた日（YYYY-MM-DD）、id: 見出しの id の頭
 const { facts, period = 'この週', prev = '前の週', asOf, id = 'trend' } = Astro.props;
 const byCid = new Map(all.map((i) => [i.cid, i]));
-const popular = facts.popular.map((p) => ({ ...p, item: byCid.get(p.cid) })).filter((p) => p.item && !isMinorTitle(p.item.title));
+const popular = facts.popular.map((p) => ({ ...p, item: byCid.get(p.cid) })).filter((p) => p.item && !isSchoolSetting(p.item));
 const rankOf = new Map(popular.map((p) => [p.cid, p]));
 // 前の期間の作品が1本も無い（サイトを始めた週など）ときは、比べない（「前の週 0本」「新しく」と出すと、前の週に作品が無かったように読めるため）
 const hasPrev = facts.prev_total > 0;

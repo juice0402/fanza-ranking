@@ -357,6 +357,21 @@ check("傾向を足したあとの list は、傾向の数字を出さない", "
 r = run("add-trend", article_file("t_ok.json", {"week_start": "2026-09-28", "trend": g["trend"]}))
 check("もう傾向がある記事には足さない（上書きしない）", r.returncode != 0 and roundups_text() == again)
 
+print("\n■ 学生を思わせる設定の作品（2026-12-02。ジャンルでも見る。claude_comments.py の is_school_setting）")
+fresh()
+school_items = make_items()
+for x in school_items:
+    if x["cid"] in ("wk00", "wk11"):
+        x["genres"] = x["genres"] + (["女教師"] if x["cid"] == "wk00" else ["セーラー服"])
+write_json(DATA, school_items)
+out_s = listing("--today", "2026-10-05")
+check("ジャンルが学生を思わせる設定（女教師・セーラー服 など）の作品も no_pick: true（未成年を連想させるタイトルと同じ）",
+      out_s and sorted(x["cid"] for x in out_s["items"] if x["no_pick"]) == ["wk00", "wk10", "wk11"], out_s and [x["cid"] for x in out_s["items"] if x["no_pick"]])
+check("傾向の「人気の作品」にも入れない（サイトの表と食い違わせない）",
+      out_s and [p_["cid"] for p_ in out_s["trend"]["popular"]] == ["cat01", "wk04"], out_s and out_s["trend"]["popular"])
+r = run("apply", article_file("school.json", good_article(picks=[{"cid": "wk11", "note": g["picks"][1]["note"]}] + g["picks"][1:])), "--today", "2026-10-05")
+check("apply も、学生を思わせる設定の作品を注目の作品に選ばせない", r.returncode == 1 and "選べません" in r.stdout + r.stderr and roundups_text() is None, (r.stdout + r.stderr)[:240])
+
 print("\n■ 保存データが壊れているとき")
 fresh()
 open(DATA, "w", encoding="utf-8").write("{壊れている")

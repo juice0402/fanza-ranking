@@ -134,5 +134,16 @@ check('ItemList: 作品ページのある厳選の作品だけ・無ければ出
 check('ファイル数の計画に、読み物のページを数える', nonItemFileCount({ yomimono: 5 }) === FIXED_FILES + 5 + 1);
 check('一覧の説明文は60〜120文字・使わない言葉が無い', [[], [1, 2]].every((p) => { const d = Y.yomimonoIndexDescription(p); return d.length >= 60 && d.length <= 120 && !/おすすめ|ぜひ|便利|簡単|安心|ポイント|コツ/.test(d); }));
 
+console.log('\n■ 学生を思わせる設定の作品は前に出さない（2026-12-02。lib/gacha.js の isSchoolSetting。道具の is_excluded と同じ決まり）');
+{
+  const st = { genres: ['巨乳'], keywords: [] };
+  const sWorks = [w('y1', { genres: ['巨乳'], popAll: 10 }), w('y2', { genres: ['巨乳', '学生服'], popAll: 1 }), w('y3', { genres: ['巨乳'], title: '制服の作品', popAll: 2 })];
+  check('isExcludedWork: 学生のジャンル・未成年を連想させる題・外す題の言葉', Y.isExcludedWork(sWorks[1]) && Y.isExcludedWork(sWorks[2]) && Y.isExcludedWork(w('z', { title: '痴漢電車の午後' })) && !Y.isExcludedWork(sWorks[0]));
+  check('テーマの作品（themeWorks。棚のもと）に入れない', Y.themeWorks(sWorks, st).map((i) => i.cid).join() === 'y1');
+  const sShelves = Y.yomimonoShelves(sWorks, st, { today: TODAY });
+  check('読み物の棚（人気・新作と予約）に並べない', sShelves.every((s) => s.items.every((i) => i.cid === 'y1')) && sShelves.find((s) => s.key === 'pop').items.length === 1);
+  check('厳選（resolvePicks）にも出さない（前の記事のための守り）', Y.resolvePicks([{ cid: 'y2', why: 'x' }, { cid: 'y1', why: 'y' }], new Map(sWorks.map((i) => [i.cid, i]))).map((p) => p.item.cid).join() === 'y1');
+}
+
 console.log(`\n=== ${pass}/${pass + fail} 合格 ===`);
 process.exit(fail ? 1 : 0);

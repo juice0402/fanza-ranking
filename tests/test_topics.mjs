@@ -227,5 +227,20 @@ const noPrev = T.buildTopics({ ...ctx, popularity: normalizePopularity({ date: T
 check('前の日の順位が無い日は、急上昇・予約に初登場を出さない', !noPrev.some((t) => t.kind === 'rise' || t.kind === 'entry'));
 check('評価の言葉を書かない（データで決まった形の文だけ）', !topics.some((t) => /おすすめ|話題作|必見|最高傑作|大人気/.test(t.title + t.text)));
 
+console.log('\n■ 学生を思わせる設定の作品は前に出さない（2026-12-02。lib/gacha.js の isSchoolSetting）');
+{
+  const sItems = [it('s1', '2026-10-03', 1, { genres: ['制服', 'デビュー作品', '巨乳'] }), it('n2', '2026-10-03', 2, { genres: ['デビュー作品', '巨乳'] }), it('n3', '2026-10-02', 3, { genres: ['巨乳'] }), it('s4', '2026-10-02', 4, { genres: ['女教師', '巨乳'] })];
+  check('きょうの新着人気TOP3（topEntries）に入れない（次の作品が繰り上がる）', T.topEntries(sItems, TODAY).map((i) => i.cid).join() === 'n2,n3', T.topEntries(sItems, TODAY).map((i) => i.cid).join());
+  check('今週のデビュー作（weekDebuts）に入れない', T.weekDebuts(sItems, TODAY).map((i) => i.cid).join() === 'n2');
+  const sg = T.hotGenres(sItems, TODAY, { allowed: new Set(['巨乳']) });
+  check('人気のジャンルの札の表紙（hotGenres）に使わない（本数には数える）', sg[0]?.name === '巨乳' && sg[0].top?.cid === 'n2' && sg[0].count === 4, JSON.stringify(sg.map((g) => [g.name, g.top?.cid, g.count])));
+  // きょうの話題: 急上昇の1位（r1）・きょう発売（n1）が学生のジャンルなら出さない。予約の人気順の作品（today.json）にはジャンルが無いので、このサイトの作品データ（up1）のジャンルで見る
+  const sTopics = T.buildTopics({ ...ctx, items: [...many.map((i) => (i.cid === 'r1' ? { ...i, genres: ['学園もの'] } : i.cid === 'n1' ? { ...i, genres: ['ブレザー'] } : i)), it('up1', '2026-10-08', null, { genres: ['スクール水着'] })] });
+  const sRise = sTopics.filter((t) => t.kind === 'rise');
+  check('きょうの話題: 急上昇は次の作品に・きょう発売の話題は出さない', sRise[0]?.text === '新着の人気順 圏外 → 6位' && !sTopics.some((t) => t.kind === 'today'), sTopics.map((t) => `${t.kind}:${t.title}`).join('/'));
+  const sUp = sTopics.find((t) => t.kind === 'upcoming');
+  check('きょうの話題: 予約で人気も、このサイトの作品データのジャンルで学生の設定なら出さない（次の作品に）', sUp?.title === '予約2', sUp?.title);
+}
+
 console.log(`\n=== ${pass}/${pass + fail} 合格 ===`);
 process.exit(fail ? 1 : 0);

@@ -19,7 +19,8 @@ import { SITE_NAME, SITE_URL, breadcrumbLd, dateParts, formatDateJp, filterAttrs
 import { CALENDAR_PATH, SALE_ICS_PATH, webcalUrl } from '../../lib/calendar.js';
 import { SALE_FEED_PATH, SALE_FEED_TITLE } from '../../lib/feed.js';
 
-const groups = saleGroups(saleWorks, sale, today, undefined, { genres: contentGenres });
+// 特集ごとの上位の棚と表紙は、学生を思わせる設定の作品を除く（front。本数・まとめは全部から。特集ごとのページには全部の作品が並ぶ。2026-12-02）
+const groups = saleGroups(saleWorks, sale, today, undefined, { genres: contentGenres, front: true });
 // 特集ごとのページ（未成年を連想させる名前の特集には作らない）
 const pageOfCamp = (g) => (isTenYenCampaign(g.title) ? TEN_YEN_PATH : saleCampaignBySlug.get(campaignSlug(g.title))?.path ?? '');
 const maxOff = Math.max(0, ...groups.map((g) => g.maxOff ?? 0));
@@ -93,13 +94,16 @@ import { inlineScript } from '../../lib/assets.js';
                 <p class="section-note">{endSoonTag(g.end, today) && <span class="camp-soon">{endSoonTag(g.end, today)}</span>} {endLabel(g.end)}まで{g.maxOff && `・最大${g.maxOff}%OFF`}・{g.total}本</p>
               </div>
               <CampaignFacts group={g} />
-              <ul class="shelf">
-                {g.items.map((item, i) => (
-                  <li class="shelf-cell" data-sale-end={endIso(g.end)} {...filterAttrs(item)}>
-                    <ItemCard item={item} level="h3" badge={saleBadge(item.sale)} note={salePriceNote(item.sale)} eager={gi === 0 && i < 4} />
-                  </li>
-                ))}
-              </ul>
+              {/* 並べる作品は、学生を思わせる設定の作品を除いたもの（lib/sale.js の saleGroups。2026-12-02）。1本も無ければ棚を出さない */}
+              {g.items.length > 0 && (
+                <ul class="shelf">
+                  {g.items.map((item, i) => (
+                    <li class="shelf-cell" data-sale-end={endIso(g.end)} {...filterAttrs(item)}>
+                      <ItemCard item={item} level="h3" badge={saleBadge(item.sale)} note={salePriceNote(item.sale)} eager={gi === 0 && i < 4} />
+                    </li>
+                  ))}
+                </ul>
+              )}
               {pageOfCamp(g) && g.total > g.items.length && (
                 <p class="more"><a class="btn btn-quiet" href={pageOfCamp(g)}>「{g.title}」の作品をもっと見る</a></p>
               )}

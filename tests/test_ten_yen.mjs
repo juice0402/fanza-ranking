@@ -96,5 +96,16 @@ console.log('\n■ 集める道具（scripts/ten_yen.py）との突き合わせ'
 const py = JSON.parse(execFileSync('python3', ['-c', 'import sys,json; sys.path.insert(0,"scripts"); import ten_yen as T; print(json.dumps({"price": T.PRICE, "keys": list(T.FLOOR_KEYS)}))'], { encoding: 'utf-8' }));
 check('10円・売り場の並びが同じ', py.price === T.TEN_YEN_PRICE && py.keys.join() === T.TEN_YEN_KEYS.join());
 
+console.log('\n■ 学生を思わせる設定の作品は前に出さない（2026-12-02。lib/gacha.js の isSchoolSetting）');
+{
+  const sRaw = { ...raw, video: [video(1, { list_price: 1980 }), video(2), video(7, { genres: ['単体作品', '女教師'] })], doujin: [floor(7), floor(3, 'doujin', { genres: ['セーラー服'] })] };
+  // abc2 は、10円のデータのジャンルはふつうでも、このサイトの作品データのジャンルが学生の設定なら外す
+  const sTy = T.normalizeTenYen(sRaw, { today: '2026-10-09', videoByCid: new Map([['abc2', { ...mine, dateKey: '2024-05-01', genres: ['ブレザー'] }]]), floorByCid: { doujin: new Map(), game: new Map() } });
+  check('10円セールの作品の一覧（データ）には残す（10円のページに全部並ぶ・本数も全部の数）', sTy.items.video.map((i) => i.cid).join() === 'abc2,abc7,abc1' && sTy.items.doujin.map((i) => i.cid).join() === 'd_3,d_7'
+    && T.tenYenState(sTy).total === 5, [sTy.items.video.map((i) => i.cid).join(), sTy.items.doujin.map((i) => i.cid).join()].join(' / '));
+  check('トップ・売り場のトップの大きな案内の表紙（heroCovers）には出さない（10円のデータのジャンルと、このサイトの作品データのジャンルの両方で見る）',
+    T.heroCovers(sTy, ['doujin', 'video'], 6).map((i) => i.cid).join() === 'd_7,abc1', T.heroCovers(sTy, ['doujin', 'video'], 6).map((i) => i.cid).join());
+}
+
 console.log(`\n=== ${pass}/${pass + fail} 合格 ===`);
 process.exit(fail ? 1 : 0);

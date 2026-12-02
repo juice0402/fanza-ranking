@@ -1,5 +1,6 @@
 // 女優の歩み（site/src/lib/history.js）のテスト。実行: node tests/test_history.mjs
 import * as H from '../site/src/lib/history.js';
+import { isSchoolSetting } from '../site/src/lib/gacha.js';
 
 let pass = 0, fail = 0;
 const check = (name, cond, detail = '') => {
@@ -129,6 +130,18 @@ console.log('■ 名簿の人のページ（女優名鑑その3。#173）');
   const d1 = H.nenkanDescription('名簿A', h, null);
   const d2 = H.nenkanDescription('名簿A', h, { text: '名簿Aさんの作品は、2026年がいちばん多い64本でした。メーカーはメーカーAが110本で、ほとんどを占めています。FANZAでいちばん古い作品は2018年4月です。' });
   check('説明文は80〜120文字・本数から始まる（紹介文があれば紹介文の文を入れる）', [d1, d2].every((d) => d.length >= 80 && d.length <= 120 && d.startsWith('FANZAの作品は300本（2018年から）。')) && d2.includes('2026年がいちばん多い64本'), JSON.stringify([d1.length, d2.length, d1]));
+}
+
+console.log('\n■ 学生を思わせる設定の作品は前に出さない（2026-12-02。lib/data.js が渡す skip と同じ形）');
+{
+  const skip = (title, item) => isSchoolSetting(item ?? { title });
+  const sOwn = { cid: 'own2', title: 'このサイトの作品2', genres: ['女教師'], review: null };
+  const sTw = H.topWorks([
+    { c: 'own2', t: 'x', d: '2024-01-01' },
+    { c: 'own1', t: 'x', d: '2024-01-01' },
+    { c: 'f4', t: '制服の作品', d: '2024-02-01', i: 'https://pics.dmm.co.jp/f4.jpg', u: 'https://al.dmm.co.jp/?lurl=f4' },
+  ], new Map([['own1', own], ['own2', sOwn]]), skip);
+  check('女優の人気作・評価の高い作品（topWorks）: このサイトの作品はジャンルでも見て外す・ほかはタイトルで外す', sTw.map((w) => w.cid).join() === 'own1', sTw.map((w) => w.cid).join());
 }
 
 console.log(`\n=== ${pass}/${pass + fail} 合格 ===`);
