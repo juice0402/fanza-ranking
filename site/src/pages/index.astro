@@ -94,7 +94,8 @@ const hasCorner = debuts.length > 0 || birthdays.length > 0;
 const hasGacha = gacha.length >= 3 && released.length > 0;
 
 // セール中の特集（FANZAのキャンペーンごとのカード。終わりが近い順。終わった時刻をすぎたものは、ブラウザで隠して次を繰り上げる /sale.js）
-const saleCamps = saleGroups(saleWorks, sale, today, 0, { genres: contentGenres });
+// カードの表紙には、学生を思わせる設定の作品を使わない（front。本数は全部から。2026-12-02）
+const saleCamps = saleGroups(saleWorks, sale, today, 0, { genres: contentGenres, front: true });
 const saleTotal = saleCamps.reduce((n, g) => n + g.total, 0);
 const saleDay = sale.date ? dateParts(sale.date) : null;
 import { assetUrl, inlineScript } from '../lib/assets.js';

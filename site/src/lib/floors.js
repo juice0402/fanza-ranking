@@ -809,7 +809,7 @@ export function normalizeFloorSale(raw, byCid = {}, today = '9999-12-31') {
     const rows = (Array.isArray(fl.extra) ? fl.extra : []).filter((r) => r && typeof r === 'object' && Number.isInteger(r.rank) && r.rank > 0);
     const ranks = Object.fromEntries(rows.map((r) => [String(r.cid), r.rank]));
     const extras = normalizeFloor({ items: rows, ranks }, key, today).items
-      .filter((i) => !i.upcoming && i.campaign && !minor(i.campaign.title) && i.image_url && !byCid[key]?.has(i.cid) && !isSchoolSetting(i)) // セールの棚に出すだけなので、学生を思わせる設定の作品も入れない
+      .filter((i) => !i.upcoming && i.campaign && !minor(i.campaign.title) && i.image_url && !byCid[key]?.has(i.cid))
       .map((i) => ({ ...i, external: true }));
     out[key] = { date: isDay(fl.date) ? fl.date : '', campaigns, extras };
   }
@@ -853,12 +853,12 @@ export function floorCampaignPages(items, key, meta) {
     .sort((a, b) => (a.end || '9999').localeCompare(b.end || '9999') || b.total - a.total || (a.name < b.name ? -1 : 1));
 }
 
-/** セールのページの「セール中の人気作品」（キャンペーンの売り場は、このサイトに無い対象作品も入れて、人気の高い順。学生を思わせる設定の作品は並べない） */
+/** セールのページの「セール中の人気作品」（キャンペーンの売り場は、このサイトに無い対象作品も入れて、人気の高い順。選んで見せる棚なので、学生を思わせる設定の作品は並べない） */
 export function floorSaleShelf(items, key, floorSale = null, limit = FLOOR_SALE_LIMIT) {
   const own = floorSaleItems(frontWorks(items));
   if (!FLOORS[key]?.campaigns) return own.slice(0, limit);
   const have = new Set(own.map((i) => i.cid));
-  return [...own, ...(floorSale?.[key]?.extras ?? []).filter((e) => !have.has(e.cid))].sort(byRank).slice(0, limit);
+  return [...own, ...frontWorks(floorSale?.[key]?.extras).filter((e) => !have.has(e.cid))].sort(byRank).slice(0, limit);
 }
 
 /**

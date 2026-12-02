@@ -22,7 +22,7 @@ import { TEN_YEN_ALWAYS, TEN_YEN_KEYS, TEN_YEN_PATH, normalizeTenYen, tenYenInde
 import { FLOOR_REVIEW_MIN, REVIEW_RANKING_MIN_ITEMS, normalizeReviews, topRated } from './reviews.js';
 import { normalizeReadings } from './kana.js';
 import { nenkanGroups, normalizeHistory, normalizeStories } from './history.js';
-import { frontWorks, isSchoolSetting } from './gacha.js';
+import { isSchoolSetting } from './gacha.js';
 import { buildYomimonoPages, normalizeYomimono } from './yomimono.js';
 import { FLOOR_KEYS, FLOOR_PERIODS, FLOORS, floorCollections, floorEntityRanking, floorFileCount, floorGachaPool, floorMakers, floorPeriodRanking, floorSaleItems, floorSalePages, floorSalePath, floorSearchIndex, normalizeFloor, normalizeFloorGenreTops, normalizeFloorSale, normalizeFloorRankHistory, normalizeFloorSaleHistory } from './floors.js';
 
@@ -185,8 +185,7 @@ const floorSaleShards = import.meta.glob('../data/floor_sale.json', { eager: tru
 export const floorSale = normalizeFloorSale(floorSaleShards['../data/floor_sale.json'] ?? null,
   Object.fromEntries(FLOOR_KEYS.map((k) => [k, new Set(floors[k].items.map((i) => i.cid))])), today);
 /** 売り場ごとのセールのページ（ゲームはセールの札ごと・同人は割引ごと・素人/アニメ/成人映画はキャンペーンの名前ごと。lib/floors.js の floorSalePages。2026-10-09） */
-// セールのページに並べる作品には、学生を思わせる設定の作品を入れない（こちらから前に出す所のため。2026-12-02。本数を数えるのは floorSaleCount で全部の作品から）
-export const floorSalePageGroups = Object.fromEntries(FLOOR_KEYS.map((k) => [k, floorSalePages(frontWorks(floors[k].items), k, floorSale)]));
+export const floorSalePageGroups = Object.fromEntries(FLOOR_KEYS.map((k) => [k, floorSalePages(floors[k].items, k, floorSale)]));
 /** セールのページ（/<売り場>/sale/）・「セールはいつ？」を作る売り場か: いまセール中の作品か、セールごとのページがある（見放題は無し） */
 export const floorHasSale = (k) => !FLOORS[k].noPrice && (floorSaleItems(floors[k].items).length > 0 || floorSalePageGroups[k].length > 0);
 export const floorSalePageBySlug = Object.fromEntries(FLOOR_KEYS.map((k) => [k, new Map(floorSalePageGroups[k].map((p) => [p.slug, p]))]));

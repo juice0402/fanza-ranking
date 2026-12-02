@@ -44,7 +44,7 @@ export function GET() {
     [RANKING_PATH, newRanking(frontWorks(all), today)], // ページの側と同じく、学生を思わせる設定の作品を除いた並び（2026-12-02）
   ].filter(([, list]) => list.length > 0 && listIndexable(list)).map(([path]) => ({ path, lastmod: popularity.date || today }));
   // セール・キャンペーン（作品が無い・コメントのある作品が1本も無いあいだは、ページが noindex なので入れない）
-  const saleItems = saleGroups(saleWorks, sale, today).flatMap((g) => g.items);
+  const saleItems = saleGroups(saleWorks, sale, today, undefined, { front: true }).flatMap((g) => g.items); // ページの側と同じ（2026-12-02）
   if (saleItems.length > 0 && listIndexable(saleItems)) rankingPages.push({ path: SALE_PATH, lastmod: sale.date || today });
   // 今週終わるセール（2026-10-27。ページの側と同じ決まり）
   const endingItems = endingThisWeek(saleGroups(saleWorks, sale, today, SALE_ENDING_ITEMS), today).flatMap((g) => g.items);

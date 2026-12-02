@@ -297,7 +297,7 @@ export function buildTopics(ctx, limit = TOPICS_LIMIT) {
   }
 
   // セールの話題は、その特集のページへ（無ければ、セールのページの、その特集の見出しへ）
-  const campaigns = saleGroups(items, sale, today, 0);
+  const campaigns = saleGroups(items, sale, today, 0, { front: true }); // 話題の表紙に、学生を思わせる設定の作品を使わない
   const saleTopic = (g, kind, label, text) => ({ kind, label, title: g.title, text, image: g.covers[0]?.image_url ?? '', face: '', vr: false, href: campaignHref(g), external: false, end: endIso(g.end) });
 
   // セール開始: きのう・きょう始まったキャンペーン（前の日の更新のあとに始まったもの）。このサイトの作品が SALE_NEW_MIN 本以上のうち、いちばん多いもの

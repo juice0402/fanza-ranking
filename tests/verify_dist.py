@@ -2584,8 +2584,7 @@ for _r in (_sale.get("extra") if isinstance(_sale, dict) and isinstance(_sale.ge
     if (isinstance(_r, dict) and isinstance(_r.get("k"), int) and 0 <= _r["k"] < len(_camps) and isinstance(_r.get("r"), int) and _r["r"] >= 1
             and isinstance(_r.get("c"), str) and _r["c"] not in _item_cids and _r["c"] not in _extra_seen and str(_camps[_r["k"]].get("title", "")).strip()
             and re.match(r"^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$", str(_camps[_r["k"]].get("end", ""))) and str(_r.get("t") or "").strip() and re.match(r"^\d{4}-\d{2}-\d{2}", str(_r.get("d") or ""))
-            and re.match(r"^https://([a-z0-9-]+\.)*(dmm\.co\.jp|dmm\.com|fanza\.co\.jp)/", str(_r.get("u") or ""))
-            and not is_school({"title": str(_r.get("t")), "genres": list(_r.get("g") or [])})):  # 学生を思わせる設定の作品も入れない（2026-12-02）
+            and re.match(r"^https://([a-z0-9-]+\.)*(dmm\.co\.jp|dmm\.com|fanza\.co\.jp)/", str(_r.get("u") or "")) and not is_minor_title(str(_r.get("t")))):
         _extra_seen.add(_r["c"])
         _extra_rows.append(_r)
 _works_rows = [(r, everything[r["c"]]) for r in _sale_rows + _extra_rows if r.get("c") in everything] + [
@@ -2596,7 +2595,7 @@ _camp_works = {k: [x for r, x in _works_rows if r["k"] == k] for k in want_camps
 # 本数: 人気順の上位5万本で数えた本数（n）があれば、そちら（lib/sale.js の saleGroups の total と同じ）
 _camp_count = {k: max(len(_camp_works[k]), _camps[k]["n"] if isinstance(_camps[k].get("n"), int) and _camps[k]["n"] > 0 else 0) for k in want_camps}
 _camp_order = sorted(want_camps, key=lambda k: (str(_camps[k]["end"]), -_camp_count[k], str(_camps[k]["title"])))
-# 特集ごとに並べる作品・表紙は、学生を思わせる設定の作品を除いたもの（lib/sale.js の saleGroups。本数・まとめは全部から。2026-12-02）
+# トップの特集のカードの表紙・/sale/ の棚は、学生を思わせる設定の作品を除いたもの（lib/sale.js の saleGroups の front。本数・まとめ・特集ごとのページの一覧は全部から。2026-12-02）
 _camp_front = {k: [x for x in _camp_works[k] if not is_school(x)] for k in want_camps}
 _content_genres = set(_tag_genres) - {"ベスト・総集編"}
 
@@ -2804,7 +2803,7 @@ for slug_, title_ in want_camp_slugs.items():
         in_name_ = bool(mo_) and f"{mo_}%OFF" in _ud.normalize("NFKC", title_).upper()
         if not t_.startswith(f"{title_}の対象作品【") or "まで】" not in t_ or (mo_ and ((f"最大{mo_}%OFF" in t_) == in_name_)):
             here.append(("タイトル", t_))
-        if ("shelf-cell" not in html_ and any(_camp_front[k] for k in ks_)) or 'data-sale-over="' not in raw_ or not sale_js_ok(raw_):
+        if "shelf-cell" not in html_ or 'data-sale-over="' not in raw_ or not sale_js_ok(raw_):
             here.append("作品・終わったときの印")
     else:
         if "いまは開催していません" not in html_ or not noidx or "shelf-cell" in html_:
@@ -2872,7 +2871,8 @@ for pth in actress_pages:
     up_next_ = any(str(everything[c].get("date", ""))[:10] > JST_TODAY and not is_school(everything[c]) for c in cids_)
     sale_ = any(c in _on_sale and str(everything[c].get("date", ""))[:10] <= JST_TODAY and not is_school(everything[c]) for c in cids_)
     # セールのデータに出演者が入っている、このサイトに無い作品も入れる（2026-10-27）
-    sale_ = sale_ or any(name_ in (r.get("a") or []) and r["k"] in _live_k and r["c"] not in everything and str(r.get("d") or "")[:10] <= JST_TODAY for r in _extra_rows)
+    sale_ = sale_ or any(name_ in (r.get("a") or []) and r["k"] in _live_k and r["c"] not in everything and str(r.get("d") or "")[:10] <= JST_TODAY
+                         and not is_school({"title": str(r.get("t")), "genres": list(r.get("g") or [])}) for r in _extra_rows)
     t_ = re.search(r"<title>(.*?)</title>", raw_, re.S)
     t_ = htmllib.unescape(t_.group(1)) if t_ else ""
     here = []
@@ -3747,11 +3747,9 @@ for _fk in _FD.FLOORS:
               and not css_has(".type-block .medals", r"max-width"))
     # セールごと（ゲーム）・割引ごと（同人）のページ（運営者の希望「セールの充実」。2026-10-09）: 対象が3本以上のものだけ
     _released = [x for x in _fshow if str(x["date"])[:10] <= JST_TODAY]
-    # セールのページに並べる作品は、学生を思わせる設定の作品を除いたもの（lib/data.js の floorSalePageGroups。2026-12-02）
-    _released_sp = [x for x in _released if not is_school(x)]
     _camp_floor = bool(_FD.FLOORS[_fk].get("campaign_calls"))
     if _fk == "game":
-        _tagc = Counter(t_ for x in _released_sp for t_ in _cnames(x["sales"], 8) if "セール" in t_ and not re.search(r"クーポン|還元", t_))
+        _tagc = Counter(t_ for x in _released for t_ in _cnames(x["sales"], 8) if "セール" in t_ and not re.search(r"クーポン|還元", t_))
         _sp_want = {_cslug(t_) for t_, n_ in _tagc.items() if n_ >= 3}
     elif _camp_floor:
         # 素人・アニメ・成人映画: キャンペーンの名前ごと（このサイトの作品のキャンペーン＋floor_sale.json のこのサイトに無い対象作品。3本以上。2026-10-12）
@@ -3759,13 +3757,13 @@ for _fk in _FD.FLOORS:
         _fsd = (_FSL.load(_FSL.PATH).get(_fk) or {}) if os.path.isfile(_FSL.PATH) else {}
         _own_c = {x["cid"] for x in _fshow}
         _ok_name = lambda t_: bool(t_) and _tbr({"title": t_}) != "minor"  # noqa: E731
-        _campc = Counter(x["campaign"]["title"] for x in _released_sp if x.get("campaign") and _ok_name(x["campaign"]["title"]))
+        _campc = Counter(x["campaign"]["title"] for x in _released if x.get("campaign") and _ok_name(x["campaign"]["title"]))
         _campc.update(r_["campaign"]["title"] for r_ in _fsd.get("extra", [])
                       if r_["cid"] not in _own_c and str(r_["date"])[:10] <= JST_TODAY and _ok_name(r_["campaign"]["title"])
-                      and not any(_tbr({"title": t_}) == "minor" for t_ in [r_["title"], *r_["genres"], r_["maker"], *r_["actress"]] if t_) and not is_school(r_))
+                      and not any(_tbr({"title": t_}) == "minor" for t_ in [r_["title"], *r_["genres"], r_["maker"], *r_["actress"]] if t_))
         _sp_want = {_cslug(t_) for t_, n_ in _campc.items() if n_ >= 3}
     else:
-        _offs = [min(99, int((1 - x["price"] / x["list_price"]) * 100 + 0.5)) for x in _released_sp
+        _offs = [min(99, int((1 - x["price"] / x["list_price"]) * 100 + 0.5)) for x in _released
                  if isinstance(x["price"], int) and isinstance(x["list_price"], int) and 0 < x["price"] < x["list_price"] < 10_000_000]
         _sp_want = {f"off{m_}" for m_ in (90, 70, 50) if sum(1 for o_ in _offs if o_ >= m_) >= 3}
     _sp_pages = {os.path.basename(os.path.dirname(p_)): p_ for p_ in glob.glob(os.path.join(DIST, _fk, "sale", "*", "index.html"))}
@@ -3835,9 +3833,7 @@ for _k in _TY.FLOOR_KEYS:
     _ty_want[_k] = [x["cid"] for x in (_ty.get(_k) or []) if isinstance(x, dict) and x.get("price") == 10
                     and not (re.match(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$", str(x.get("sale_end") or "")) and _ty_checked and x["sale_end"] < _ty_checked)
                     and str(x.get("date") or "")[:10] <= JST_TODAY and str(x.get("url") or "").startswith("https://")
-                    and not any(_tbr({"title": t_}) == "minor" for t_ in ([x.get("title") or ""] if _k == "video" else _ty_floor_texts(x)) if t_)
-                    # 学生を思わせる設定の作品は入れない（動画は、このサイトの作品データのジャンルでも見る。lib/ten-yen.js。2026-12-02）
-                    and not is_school(x) and not (_k == "video" and is_school(everything.get(str(x["cid"]))))]
+                    and not any(_tbr({"title": t_}) == "minor" for t_ in ([x.get("title") or ""] if _k == "video" else _ty_floor_texts(x)) if t_)]
 _ty_total = sum(len(v) for v in _ty_want.values())
 _ty_file = page_file("/sale/10yen/")
 _ty_html = read(_ty_file) if os.path.isfile(_ty_file) else ""

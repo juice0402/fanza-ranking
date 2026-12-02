@@ -78,24 +78,19 @@ const pageLd = { '@context': 'https://schema.org', '@type': 'CollectionPage', na
       <section class="section" aria-labelledby="camp-items" data-sale-group data-vr-group>
         <div class="section-head">
           <h2 id="camp-items" class="section-title">対象の作品</h2>
-          <p class="section-note">{g.items.length === 0 ? `全${g.total}本` : g.total > g.items.length ? `人気の高い${g.items.length}本（全${g.total}本）` : `人気の高い順・${g.total}本`}</p>
+          <p class="section-note">{g.total > g.items.length ? `人気の高い${g.items.length}本（全${g.total}本）` : `人気の高い順・${g.total}本`}</p>
         </div>
         <CampaignFacts group={g} />
-        {/* 並べる作品は、学生を思わせる設定の作品を除いたもの（lib/sale.js の saleGroups。2026-12-02）。1本も無ければ棚を出さない */}
-        {g.items.length > 0 && (
-          <>
-            <div class="list-tools">
-              <VrToggle />
-            </div>
-            <ul class="shelf">
-              {g.items.map((item, i) => (
-                <li class="shelf-cell" data-sale-end={endIso(g.end)} {...filterAttrs(item)}>
-                  <ItemCard item={item} level="h3" badge={saleBadge(item.sale)} note={salePriceNote(item.sale)} eager={i < 4} />
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        <div class="list-tools">
+          <VrToggle />
+        </div>
+        <ul class="shelf">
+          {g.items.map((item, i) => (
+            <li class="shelf-cell" data-sale-end={endIso(g.end)} {...filterAttrs(item)}>
+              <ItemCard item={item} level="h3" badge={saleBadge(item.sale)} note={salePriceNote(item.sale)} eager={i < 4} />
+            </li>
+          ))}
+        </ul>
       </section>
     )}
 

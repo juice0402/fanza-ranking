@@ -39,7 +39,7 @@ const md = (day) => (isDay(day) ? `${+day.slice(5, 7)}月${+day.slice(8, 10)}日
  * ten_yen.json → { checked, items: { video, doujin, game, …（TEN_YEN_KEYS） }（いま10円の作品）, runs（このサイトが見かけた開催。新しい順） }。
  * 作品には tenYen: { price, listPrice, off, title（キャンペーンの名前）, end（終わりの日時。分からなければ ''） } を足す。
  * このサイトのデータにある作品（動画は videoByCid・ほかの売り場は floorByCid）は、そちらの形（コメント・作品ページ）を使う。
- * 確かめた時刻より前に終わっていた作品・未成年を連想させる作品・学生を思わせる設定の作品（2026-12-02）・予約の作品は入れない
+ * 確かめた時刻より前に終わっていた作品・未成年を連想させる作品・予約の作品は入れない（学生を思わせる設定の作品は、データには残し、目立つ案内の表紙 heroCovers で外す）
  */
 export function normalizeTenYen(raw, { today = '', videoByCid = new Map(), floorByCid = {} } = {}) {
   const data = isObj(raw) ? raw : {};
@@ -57,12 +57,11 @@ export function normalizeTenYen(raw, { today = '', videoByCid = new Map(), floor
     };
   };
   const items = {};
-  // 10円セールのページ・案内は、こちらから大きく前に出す所なので、学生を思わせる設定の作品（未成年を連想させるタイトルも）は入れない（2026-12-02）
   // 動画: 人気の高い順（このサイトの人気順の順位）→ 定価の高い順（値引きの大きい順）
   const vRows = rowsOf('video');
   const vBy = new Map(vRows.map((r) => [String(r.cid), r]));
   items.video = normalizeItems(vRows)
-    .filter((i) => i.url && i.dateKey <= (today || '9999') && !isSchoolSetting(i) && !isSchoolSetting(videoByCid.get(i.cid)))
+    .filter((i) => i.url && i.dateKey <= (today || '9999') && !isMinorTitle(i.title))
     .map((i) => ({ ...(videoByCid.get(i.cid) ?? i), tenYen: extra(vBy.get(i.cid)) }))
     .sort((a, b) => (bestRank(a.popAll ?? null, a.popNew ?? null) ?? Infinity) - (bestRank(b.popAll ?? null, b.popNew ?? null) ?? Infinity)
       || (b.tenYen.listPrice ?? 0) - (a.tenYen.listPrice ?? 0) || a.cid.localeCompare(b.cid));
@@ -72,7 +71,7 @@ export function normalizeTenYen(raw, { today = '', videoByCid = new Map(), floor
     const by = new Map(rows.map((r) => [String(r.cid), r]));
     const ranks = Object.fromEntries(rows.filter((r) => Number.isInteger(r.rank) && r.rank > 0).map((r) => [String(r.cid), r.rank]));
     items[k] = normalizeFloor({ items: rows, ranks }, k, today || '9999-12-31').items
-      .filter((i) => !i.upcoming && !isSchoolSetting(i))
+      .filter((i) => !i.upcoming)
       .map((i) => {
         const mine = floorByCid[k]?.get(i.cid);
         return { ...(mine ?? i), tenYen: extra(by.get(i.cid)), hasPage: Boolean(mine) };
@@ -202,9 +201,9 @@ export const faqLd = (faq) => ({
 /** カードの下の1行: 「10円（通常2,980円）」 */
 export const tenYenNote = (item) => (item.tenYen.listPrice ? `10円（通常${item.tenYen.listPrice.toLocaleString('ja-JP')}円）` : '10円');
 
-/** トップ・売り場のトップの大きな案内の表紙（人気の高い順に、動画→同人→ゲームから順番に1本ずつ） */
+/** トップ・売り場のトップの大きな案内の表紙（人気の高い順に、動画→同人→ゲームから順番に1本ずつ。こちらから前に出す所なので、学生を思わせる設定の作品は使わない。2026-12-02） */
 export function heroCovers(ty, keys = TEN_YEN_KEYS, n = TEN_YEN_HERO_COVERS) {
-  const lists = keys.map((k) => ty.items[k].filter((i) => i.image_url && !i.vr));
+  const lists = keys.map((k) => ty.items[k].filter((i) => i.image_url && !i.vr && !isSchoolSetting(i)));
   const out = [];
   for (let i = 0; out.length < n && lists.some((l) => i < l.length); i++) {
     for (const l of lists) if (i < l.length && out.length < n) out.push(l[i]);

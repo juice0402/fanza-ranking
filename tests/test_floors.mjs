@@ -563,8 +563,11 @@ console.log('\n■ 学生を思わせる設定の作品は前に出さない（2
   const amR = (n, extra = {}) => ({ cid: `amt${String(n).padStart(5, '0')}`, title: `作った素人作品その${n}`, url: `https://al.fanza.co.jp/?lurl=a${n}`, image_url: `https://pics.dmm.co.jp/digital/amateur/amt${n}/amt${n}jp.jpg`,
     date: '2026-09-20 10:00:00', maker: '作ったメーカー', maker_id: 300, actress: [], genres: ['巨乳'], formats: [], sales: [], price: 343, list_price: 490, campaign: { title: '作ったセール', begin: '2026-10-07' }, ...extra });
   const sSale = L.normalizeFloorSale({ checked: '2026-10-12 10:20', amateur: { date: '2026-10-12', campaigns: [{ title: '作ったセール', begin: '', end: '2026-10-20 23:59', n: 5 }],
-    extra: [{ ...amR(41, { genres: ['ルーズソックス'] }), rank: 1 }, { ...amR(42), rank: 2 }] } }, { amateur: new Set() }, '2026-10-12');
-  check('このサイトに無いセール中の作品（normalizeFloorSale の extras。セールの棚だけに出す）にも入れない', sSale.amateur.extras.map((i) => i.cid).join() === 'amt00042', sSale.amateur.extras.map((i) => i.cid));
+    extra: [{ ...amR(41, { genres: ['ルーズソックス'] }), rank: 1 }, { ...amR(42), rank: 2 }, { ...amR(43), rank: 3 }] } }, { amateur: new Set() }, '2026-10-12');
+  check('このサイトに無いセール中の作品（normalizeFloorSale の extras）は、データには残す（セールのページの一覧に並ぶ）', sSale.amateur.extras.map((i) => i.cid).join() === 'amt00041,amt00042,amt00043', sSale.amateur.extras.map((i) => i.cid));
+  check('セールのページの「セール中の人気作品」の棚（floorSaleShelf）には、このサイトに無い作品でも並べない', L.floorSaleShelf([], 'amateur', sSale).map((i) => i.cid).join() === 'amt00042,amt00043');
+  check('セールのページ（floorSalePages。一覧）には、学生を思わせる設定の作品も並べる（ページを作る条件も今までどおり）', L.floorSalePages([], 'amateur', sSale)[0]?.items.map((i) => i.cid).join() === 'amt00041,amt00042,amt00043',
+    L.floorSalePages([], 'amateur', sSale).map((p) => p.items.map((i) => i.cid)));
 }
 
 console.log(`\n=== ${pass}/${pass + fail} 合格 ===`);

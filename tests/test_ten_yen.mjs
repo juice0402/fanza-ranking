@@ -101,9 +101,10 @@ console.log('\n■ 学生を思わせる設定の作品は前に出さない（2
   const sRaw = { ...raw, video: [video(1, { list_price: 1980 }), video(2), video(7, { genres: ['単体作品', '女教師'] })], doujin: [floor(7), floor(3, 'doujin', { genres: ['セーラー服'] })] };
   // abc2 は、10円のデータのジャンルはふつうでも、このサイトの作品データのジャンルが学生の設定なら外す
   const sTy = T.normalizeTenYen(sRaw, { today: '2026-10-09', videoByCid: new Map([['abc2', { ...mine, dateKey: '2024-05-01', genres: ['ブレザー'] }]]), floorByCid: { doujin: new Map(), game: new Map() } });
-  check('10円セールの作品（動画）に入れない（10円のデータのジャンルと、このサイトの作品データのジャンルの両方で見る）', sTy.items.video.map((i) => i.cid).join() === 'abc1', sTy.items.video.map((i) => i.cid).join());
-  check('10円セールの作品（同人などの売り場）にも入れない・案内の表紙（heroCovers）にも出ない', sTy.items.doujin.map((i) => i.cid).join() === 'd_7'
-    && T.heroCovers(sTy, ['doujin', 'video'], 6).map((i) => i.cid).join() === 'd_7,abc1', sTy.items.doujin.map((i) => i.cid).join());
+  check('10円セールの作品の一覧（データ）には残す（10円のページに全部並ぶ・本数も全部の数）', sTy.items.video.map((i) => i.cid).join() === 'abc2,abc7,abc1' && sTy.items.doujin.map((i) => i.cid).join() === 'd_3,d_7'
+    && T.tenYenState(sTy).total === 5, [sTy.items.video.map((i) => i.cid).join(), sTy.items.doujin.map((i) => i.cid).join()].join(' / '));
+  check('トップ・売り場のトップの大きな案内の表紙（heroCovers）には出さない（10円のデータのジャンルと、このサイトの作品データのジャンルの両方で見る）',
+    T.heroCovers(sTy, ['doujin', 'video'], 6).map((i) => i.cid).join() === 'd_7,abc1', T.heroCovers(sTy, ['doujin', 'video'], 6).map((i) => i.cid).join());
 }
 
 console.log(`\n=== ${pass}/${pass + fail} 合格 ===`);
