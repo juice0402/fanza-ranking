@@ -27,6 +27,9 @@ check('言葉の一覧が、claude_comments.py の MINOR_WORDS・MINOR_TITLE_OK 
 check('伏せ字の形（J● など）も、claude_comments.py と同じ', py.includes('MINOR_CENSORED = re.compile(rf"[JＪjｊ]{_C}|女子{_C}{{1,2}}生|{_C}{{1,2}}[学校]生|[中小高]{_C}生|ロ{_C}")') && py.includes('_C = "[●○◯〇＊*×]"'));
 check('未成年を連想させるタイトル', ['制服の少女', '女子校生の放課後', 'ＪＫ', '過去最高！制服J●の', '女子○生', 'ロ●'].every(G.isMinorTitle));
 check('大人どうしの言葉は数えない（幼なじみ・姉妹・母娘・女の子・処女）', ['幼なじみの人妻', '美人姉妹', '母娘', '近所の女の子', '処女作'].every((t) => !G.isMinorTitle(t)) && !G.isMinorTitle('人妻の温泉旅行'));
+check('学生を思わせる設定（2026-12-02）: タイトル（isMinorTitle）か、学生のジャンル（女子校生・制服・学園もの・女教師 など）', G.isSchoolSetting({ title: '女子校生の放課後', genres: [] })
+  && G.isSchoolSetting({ title: '人妻の温泉旅行', genres: ['制服'] }) && G.isSchoolSetting({ title: 'x', genres: ['女教師'] }) && G.isSchoolSetting({ title: 'x', genres: ['体操着・ブルマ'] })
+  && !G.isSchoolSetting({ title: '人妻の温泉旅行', genres: ['人妻・主婦', '女子大生', '美少女', 'ミニ系'] }) && !G.isSchoolSetting(null) && !G.isSchoolSetting({ title: 'x' }));
 
 check('スマホの窓の表紙は、表紙を幅200に縮めた版。サイト側の tinyImage・THUMB_MEDIA と同じ', B.THUMB_MEDIA === THUMB_MEDIA && ['https://pics.dmm.co.jp/digital/video/a/aps.jpg', 'https://pics.dmm.co.jp/digital/video/a/apl.jpg', 'https://example.net/aps.jpg', ''].every((u) => B.tinyImageUrl(u) === tinyImage(u)));
 check('窓の表紙が読めなければ、縮めた版 → ps → pl の順に戻し、それも読めなければ隠す', /if \(img\.src\.indexOf\(AWS_IMG\) === 0\) \{\s*img\.src = unresizedUrl\(img\.src\);/.test(source) && B.unresizedUrl(B.tinyImageUrl('https://pics.dmm.co.jp/digital/video/a/apl.jpg')) === 'https://pics.dmm.co.jp/digital/video/a/aps.jpg' && source.includes("img.src = img.src.replace(/ps\\.jpg$/, 'pl.jpg');") && source.includes("img.style.visibility = 'hidden';"));
