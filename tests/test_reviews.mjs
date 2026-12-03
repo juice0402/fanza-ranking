@@ -1,6 +1,7 @@
 // FANZAのレビューの評価・高評価ランキングの部品（site/src/lib/reviews.js）のテスト。実行: node tests/test_reviews.mjs
 import { execFileSync } from 'node:child_process';
 import * as R from '../site/src/lib/reviews.js';
+import { isSchoolSetting } from '../site/src/lib/gacha.js';
 
 let pass = 0, fail = 0;
 const check = (name, cond, detail = '') => {
@@ -33,6 +34,14 @@ check('ページのURL', R.REVIEW_RANKING_PATH === '/ranking/review/' && R.floor
 console.log('\n■ 集める道具（get_new_releases.py）との突き合わせ');
 const py = JSON.parse(execFileSync('python3', ['-c', 'import sys,json; sys.path.insert(0,"."); import get_new_releases as G; print(json.dumps(G.parse_review({"review": {"count": 31, "average": "4.71"}})))'], { encoding: 'utf-8' }));
 check('APIの review を同じ形（[平均×100, 件数]）で保存し、同じ形で読む', JSON.stringify(R.reviewOf(py)) === '{"avg":4.71,"count":31}');
+
+console.log('\n■ 学生を思わせる設定の作品は前に出さない（2026-12-02。lib/data.js・RatedShelf が skip に isSchoolSetting を渡す）');
+{
+  const sItems = items.map((i) => (i.cid === 'many' ? { ...i, genres: ['制服'] } : i));
+  const sTop = R.topRated(sItems, '2026-10-10', { min: 10, skip: isSchoolSetting });
+  check('高評価ランキング・評価の高い作品の棚に入れない（次の作品が繰り上がる）', top.some((i) => i.cid === 'many') && !sTop.some((i) => i.cid === 'many') && sTop.length === top.length - 1,
+    sTop.map((i) => i.cid).join());
+}
 
 console.log(`\n=== ${pass}/${pass + fail} 合格 ===`);
 process.exit(fail ? 1 : 0);

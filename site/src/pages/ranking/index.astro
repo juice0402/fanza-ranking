@@ -6,9 +6,11 @@ import RankingList from '../../components/RankingList.astro';
 import { all, today, popularity } from '../../lib/data.js';
 import { RANKING_PATH, newRanking } from '../../lib/popularity.js';
 import { listIndexable } from '../../lib/plan.js';
+import { frontWorks } from '../../lib/gacha.js';
 import { SITE_NAME, breadcrumbLd } from '../../lib/items.js';
 
-const list = newRanking(all, today);
+// ランキングなので、学生を思わせる設定の作品は並べない（1位から順に番号をふり直す。2026-12-02。lib/gacha.js の isSchoolSetting）
+const list = newRanking(frontWorks(all), today);
 const trail = [
   { name: 'トップ', path: '/' },
   { name: '新着の人気ランキング', path: RANKING_PATH },

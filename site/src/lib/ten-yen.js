@@ -5,7 +5,7 @@
 import { isDay, normalizeItems } from './items.js';
 import { floorItemPagePath, normalizeFloor } from './floors.js';
 import { itemHref } from './plan.js';
-import { isMinorTitle } from './gacha.js';
+import { isMinorTitle, isSchoolSetting } from './gacha.js';
 import { bestRank } from './popularity.js';
 import { endIso, endLabel, offPercent } from './sale.js';
 
@@ -39,7 +39,7 @@ const md = (day) => (isDay(day) ? `${+day.slice(5, 7)}月${+day.slice(8, 10)}日
  * ten_yen.json → { checked, items: { video, doujin, game, …（TEN_YEN_KEYS） }（いま10円の作品）, runs（このサイトが見かけた開催。新しい順） }。
  * 作品には tenYen: { price, listPrice, off, title（キャンペーンの名前）, end（終わりの日時。分からなければ ''） } を足す。
  * このサイトのデータにある作品（動画は videoByCid・ほかの売り場は floorByCid）は、そちらの形（コメント・作品ページ）を使う。
- * 確かめた時刻より前に終わっていた作品・未成年を連想させる作品・予約の作品は入れない
+ * 確かめた時刻より前に終わっていた作品・未成年を連想させる作品・予約の作品は入れない（学生を思わせる設定の作品は、データには残し、目立つ案内の表紙 heroCovers で外す）
  */
 export function normalizeTenYen(raw, { today = '', videoByCid = new Map(), floorByCid = {} } = {}) {
   const data = isObj(raw) ? raw : {};
@@ -201,9 +201,9 @@ export const faqLd = (faq) => ({
 /** カードの下の1行: 「10円（通常2,980円）」 */
 export const tenYenNote = (item) => (item.tenYen.listPrice ? `10円（通常${item.tenYen.listPrice.toLocaleString('ja-JP')}円）` : '10円');
 
-/** トップ・売り場のトップの大きな案内の表紙（人気の高い順に、動画→同人→ゲームから順番に1本ずつ） */
+/** トップ・売り場のトップの大きな案内の表紙（人気の高い順に、動画→同人→ゲームから順番に1本ずつ。こちらから前に出す所なので、学生を思わせる設定の作品は使わない。2026-12-02） */
 export function heroCovers(ty, keys = TEN_YEN_KEYS, n = TEN_YEN_HERO_COVERS) {
-  const lists = keys.map((k) => ty.items[k].filter((i) => i.image_url && !i.vr));
+  const lists = keys.map((k) => ty.items[k].filter((i) => i.image_url && !i.vr && !isSchoolSetting(i)));
   const out = [];
   for (let i = 0; out.length < n && lists.some((l) => i < l.length); i++) {
     for (const l of lists) if (i < l.length && out.length < n) out.push(l[i]);

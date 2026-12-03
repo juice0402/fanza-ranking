@@ -8,6 +8,7 @@ import FloorMoreNav from '../../components/FloorMoreNav.astro';
 import { activeFloors, floorRankHistory, floors } from '../../lib/data.js';
 import { FLOORS, FLOOR_PERIODS, FLOOR_RANKING_LIMIT, floorItemListLd, floorPath, floorPeriodPath, floorRankNote, floorRanking, floorRankingName, floorRankingPath, priceNote } from '../../lib/floors.js';
 import { listIndexable } from '../../lib/plan.js';
+import { frontWorks } from '../../lib/gacha.js';
 import { SITE_NAME, SITE_URL, breadcrumbLd, dateParts, formatDateJp } from '../../lib/items.js';
 
 export function getStaticPaths() {
@@ -17,7 +18,8 @@ export function getStaticPaths() {
 const { floor: key } = Astro.params;
 const f = FLOORS[key];
 const data = floors[key];
-const list = floorRanking(data.items, FLOOR_RANKING_LIMIT);
+// 学生を思わせる設定の作品は並べない（1位から順に番号をふり直す。2026-12-02。lib/gacha.js の isSchoolSetting）
+const list = floorRanking(frontWorks(data.items), FLOOR_RANKING_LIMIT);
 const day = data.updated ? dateParts(data.updated) : null;
 const trail = [
   { name: 'トップ', path: '/' },
