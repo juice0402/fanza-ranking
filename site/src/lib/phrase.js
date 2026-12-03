@@ -282,7 +282,9 @@ export function phraseHtml(html, namesRe = null) {
 }
 
 /** フォルダの中の全 .html を書き換える（ビルドの最後に使う）。書き換えたファイルの数を返す。names: 途中で改行しない名前（出演者・メーカー） */
-export function phraseDirectory(dir, names = []) {
+// transform: ついでにHTMLを書きかえる関数 (html, dist からの場所 'item/abc/index.html') => html（DMM のリンクのIDなど。lib/affiliate.js）。
+// 全ページを読むのは1回にしたいので、ここで一緒に回す
+export function phraseDirectory(dir, names = [], transform = null) {
   const namesRe = namesPattern(names);
   let changed = 0;
   const walk = (d) => {
@@ -291,7 +293,8 @@ export function phraseDirectory(dir, names = []) {
       if (e.isDirectory()) walk(p);
       else if (e.name.endsWith('.html')) {
         const before = fs.readFileSync(p, 'utf-8');
-        const after = phraseHtml(before, namesRe);
+        const phrased = phraseHtml(before, namesRe);
+        const after = transform ? transform(phrased, path.relative(dir, p)) : phrased;
         if (after !== before) {
           fs.writeFileSync(p, after);
           changed++;

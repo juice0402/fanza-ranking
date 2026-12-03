@@ -106,6 +106,9 @@ def read(path):
     return unphrase(text) if path.endswith(".html") else text
 
 
+AF_SUFFIX = re.compile(r"(af_id=[A-Za-z0-9_.]+-)99[0-9](?![0-9])")
+
+
 def tags(text, name):
     """<name ...> タグを、属性の辞書（値はHTMLの記号を元に戻したもの）にして、出てきた順に返す"""
     out = []
@@ -113,7 +116,9 @@ def tags(text, name):
         attrs = {}
         for a in re.finditer(r"""([A-Za-z_:][-A-Za-z0-9_:.]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?""", m.group(1)):
             val = next((g for g in a.groups()[1:] if g is not None), "")
-            attrs[a.group(1)] = htmllib.unescape(val)
+            # DMM のリンクのIDの末尾（ページの種類ごとの 991〜999。lib/affiliate.js）は 990 にもどす＝作品のデータの URL とそのままくらべられる。
+            # 末尾がページの種類のとおりかは「DMM のリンクのID」の点検で別に見る（2026-12-02）
+            attrs[a.group(1)] = AF_SUFFIX.sub(r"\g<1>990", htmllib.unescape(val))
         out.append(attrs)
     return out
 
@@ -3324,8 +3329,49 @@ PH_BLOCK = re.compile(r'<span class="ph">(?:[^<]|<wbr>|<span class="nb">[^<]*</s
 NB_SPAN = re.compile(r'<span class="nb">([^<]*)</span>')
 SKIP_EL = re.compile(r"<(script|style|title|textarea|button|option|select|pre|code|noscript|svg|template)\b[^>]*>[\s\S]*?</\1\s*>", re.I)
 stray_wbr, tag_in_ph, ph_in_skip, with_ph = [], [], [], 0
+# DMM のリンクのID（2026-12-02。site/src/lib/affiliate.js と docs/architecture.md の表）: ページの種類ごとの末尾。ここでも同じ表を持ち、JS とずれたら落とす
+_AF_FLOORS = re.findall(r"^\s+(\w+): \{ key: '\1'", read(os.path.join(ROOT, "site", "src", "lib", "floors.js")), re.M)
+
+
+def af_expected(path):
+    if path == "/":
+        return "991"
+    if path.startswith("/sale/") or any(path.startswith(f"/{k}/sale/") for k in _AF_FLOORS):
+        return "994"
+    if path.startswith(("/item/", "/w/")):
+        return "992"
+    if path.startswith("/actress/"):
+        return "993"
+    if path.startswith("/vr/"):
+        return "995"
+    if path.startswith("/doujin/"):
+        return "996"
+    if any(path.startswith(f"/{k}/") for k in _AF_FLOORS if k not in ("vr", "doujin")):
+        return "997"
+    if path.startswith(("/yomimono/", "/weekly/", "/month/")):
+        return "998"
+    if path.startswith("/ranking/"):
+        return "999"
+    return "990"
+
+
+def af_page_path(p):
+    r_ = rel(p).replace(os.sep, "/")
+    return "/" if r_ == "index.html" else ("/" + r_[: -len("index.html")] if r_.endswith("/index.html") else "/" + r_[:-5])
+
+
+af_bad_attr, af_bad_link, af_kinds = [], [], Counter()
 for p in html_files:
     raw = read_raw(p)
+    _want = af_expected(af_page_path(p))
+    _m_af = re.search(r"<html\b[^>]*\bdata-af=\"(\d+)\"", raw)
+    if not _m_af or _m_af.group(1) != _want:
+        af_bad_attr.append((rel(p), _m_af.group(1) if _m_af else None, _want))
+    _got = set(re.findall(r"af_id=[A-Za-z0-9_.]+-(99[0-9])(?![0-9])", raw))
+    if _got - {_want}:
+        af_bad_link.append((rel(p), sorted(_got), _want))
+    if _got:
+        af_kinds[_want] += 1
     if PH_BLOCK.search(raw):
         with_ph += 1
     if "<wbr" in PH_BLOCK.sub("", raw):
@@ -3335,6 +3381,9 @@ for p in html_files:
     if any('class="ph"' in m.group(0) or "<wbr" in m.group(0) for m in SKIP_EL.finditer(raw)):
         ph_in_skip.append(rel(p))
 check("全ページで、文節の区切り（<wbr>）が、すべて <span class=\"ph\"> の中にある", not stray_wbr, stray_wbr[:3])
+check("全ページの <html> に、ページの種類の DMM のリンクのIDの末尾（data-af）がある（lib/affiliate.js の表のとおり）", not af_bad_attr, af_bad_attr[:3])
+check("全ページの DMM のリンク（af_id の末尾 990〜999）が、そのページの種類の末尾だけ（990 のまま残っていない）", not af_bad_link, af_bad_link[:3])
+check("DMM のリンクのあるページが、トップ・作品・女優・セール・ランキングにある（末尾 991・992・993・994・999）", all(af_kinds[k] for k in ("991", "992", "993", "994", "999")), dict(af_kinds))
 check("<span class=\"ph\"> の中には、<wbr> と名前の <span class=\"nb\"> のほか、タグが入っていない（文章だけ）", not tag_in_ph, tag_in_ph[:3])
 # 出演者名・メーカー名の途中には、区切り（<wbr>）が入っていない（運営者が見つけた「波多｜野結衣」のような改行を防ぐ）
 name_set = {n for it in everything.values() for n in [*(it.get("actress") or []), it.get("maker") or ""] if n and n != "不明" and len(n) >= 2}

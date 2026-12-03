@@ -60,6 +60,8 @@ run "マージの印（merge-ok の PR を点検が通ったらマージ） (Pyt
 
 run "サイトの部品 (Node.js)" node tests/test_items.mjs
 
+run "DMM のリンクのIDをページの種類で分ける部品 (Node.js)" node tests/test_affiliate.mjs
+
 run "品番・作品ページの情報欄・月ごと/ジャンルごとのページの部品 (Node.js)" node tests/test_seo.mjs
 
 run "検索結果に出る説明文（ページごとの数字入り）の部品 (Node.js)" node tests/test_describe.mjs
