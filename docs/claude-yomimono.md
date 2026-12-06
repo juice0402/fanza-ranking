@@ -22,6 +22,7 @@
 週のまとめ記事の手順（`docs/claude-roundups.md`）と同じブランチ・同じPRで進めてよい（リポジトリの用意・CI・公開を待つのが1回で済む）。読み物だけを書くときは、ブランチ名を `claude/yomimono-$(TZ=Asia/Tokyo date +%Y%m%d-%H%M)` にする。
 
 1. 何を書くかを決める: `python3 scripts/claude_yomimono.py themes`（別名 `candidates`）
+   - `missing`（厳選が欠けた記事＝FANZA で売られなくなった作品が厳選にある記事）があれば、その回で先に厳選だけ選び直す（`list --slug <slug>` の `missing_picks` の作品を `candidates` から選んだ作品に替え、理由の文も書き直す。2026-12-07 #314）
    - `rewrite` に記事があれば、**先頭の1本を書き直す**（slug はそのまま）
    - 無ければ `builtin`（はじめの4本のテーマ: `hard`・`gensaku`・`ai-remaster`・`vr`）の先頭を、それも無ければ `new`（100本以上のジャンル）から1つを選んで、新しく書く。slug は英小文字・数字・ハイフンの短いローマ字（例: `jukujo`・`hitozuma`）
    - 未成年を連想させるテーマ・無理やりや犯罪を思わせるテーマは、道具が出さない・受け付けない。ほかの言葉で言いかえてテーマにすることもしない

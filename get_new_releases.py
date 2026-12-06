@@ -87,6 +87,8 @@ ACTRESS_IMAGE_KEY = re.compile(r"^https://pics\.dmm\.co\.jp/mono/actjpgs/(?:thum
 CATALOG_DIR = os.environ.get("CATALOG_DIR", os.path.join(os.path.dirname(DATA_PATH), "catalog"))  # 発売月ごとのファイル（YYYY-MM.json）
 CATALOG_STATE_PATH = os.environ.get("CATALOG_STATE_PATH", os.path.join(os.path.dirname(DATA_PATH), "catalog_state.json"))  # 続きの場所
 CATALOG_RANK_PATH = os.environ.get("CATALOG_RANK_PATH", os.path.join(os.path.dirname(DATA_PATH), "catalog_rank.json"))  # 作品ごとの人気順位（作品ページ・コメントの優先順に使う）
+YOMIMONO_PATH = os.environ.get("YOMIMONO_PATH", os.path.join(os.path.dirname(DATA_PATH), "yomimono.json"))  # 読み物（厳選の5本の作品は過去作品から外さない・消えたら取り直す。2026-12-07 #314）
+PICKS_REFETCH_PER_RUN = 10  # 消えた厳選の作品を、1回の実行で取り直す本数の上限
 CATALOG_TOP_CALLS = int(os.environ.get("CATALOG_TOP_CALLS", "10"))  # 毎日、その日の人気順の上位を取り直す回数（10回＝上位1,000本。毎日の順位で入れ替える）
 CATALOG_CALLS_PER_RUN = int(os.environ.get("CATALOG_CALLS", "30"))  # 上位より下を、続きから取る回数（1回100本。30回で3,000本 → 上位1万本は3日ほどで一回り）
 CATALOG_PAGE = 100          # 一覧の1回の本数（APIの上限）
@@ -2053,13 +2055,14 @@ def update_rank_history(rank_today, keep):
     return {"tracked": len(hist["items"]), "removed": removed, "new_ok": rank_today.get("new") is not None, "all_ok": rank_today.get("all") is not None}
 
 
-def prune_catalog(state):
+def prune_catalog(state, keep=frozenset()):
     """一回りが終わったときに呼ぶ。2回続けて一回りで見かけなかった作品（人気の上位 CATALOG_LIMIT 本から外れた作品）を外し、外した本数を返す。
     1回だけ見かけなかった作品は外さない（順位が毎日少しずつ入れ替わるので、続きから取るあいだに取りこぼすことがあるため）。
-    Claude がコメントを書いた作品は外さない（作品ページとコメントがあるので、コレクションに残す）"""
+    Claude がコメントを書いた作品は外さない（作品ページとコメントがあるので、コレクションに残す）。
+    keep（読み物の厳選の5本の cid。2026-12-07 #314）に入っている作品も外さない（読み物の記事から作品が消えないように）"""
     done = state["cycle"]  # 終わった一回りの番号
     seen = lambda cid: state["ranks"].get(cid, [0, done])[1]  # noqa: E731  最後に見かけた一回り
-    gone = [cid for cid, item in state["items"].items() if seen(cid) < done - 1 and item.get("comment_kind") != "claude"]
+    gone = [cid for cid, item in state["items"].items() if seen(cid) < done - 1 and item.get("comment_kind") != "claude" and cid not in keep]
     # 一度に外れるのは、ふつうは少し（順位の入れ替わりで、上位から外れた分だけ）。多すぎるときは、APIの答えがおかしかったものとして外さない。
     # 数えるのは、この一回りで新しく外れる作品（前の前の一回りまでは見かけていた作品）だけ。それより前から見かけていない作品は、
     # 前の一回りで外れているはずだった分なので、数に入れずに外す（2026-10-19。前は全部を数えていたので、外れるはずの作品がたまって
@@ -2078,7 +2081,61 @@ def prune_catalog(state):
     return len(gone)
 
 
-def update_catalog(state, archive, today, top_calls=None, calls=None, new_calls=None):
+def load_yomimono_picks():
+    """読み物の厳選の5本（yomimono.json の articles の picks）の {cid: 記事の slug}。読めない・形がちがうときは空（止めない＝今までどおり）"""
+    try:
+        with open(YOMIMONO_PATH, encoding="utf-8") as f:
+            raw = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return {}
+    articles = raw.get("articles") if isinstance(raw, dict) else None
+    out = {}
+    for slug, art in (articles.items() if isinstance(articles, dict) else []):
+        for pick in (art.get("picks") if isinstance(art, dict) and isinstance(art.get("picks"), list) else []):
+            cid = pick.get("cid") if isinstance(pick, dict) else None
+            if isinstance(cid, str) and cid:
+                out.setdefault(cid, slug)
+    return out
+
+
+def refetch_picks(state, archive, picks, today_str, limit=None):
+    """読み物の厳選の作品のうち、毎日の更新の作品にも過去作品にも無いものを、品番（cid）を指定して取り直し、過去作品に足す（2026-12-07 #314）。
+    1回に limit 本まで・続けて失敗したらやめる。順位は分からないので、順位の無い作品と同じあつかい（いまの一回りで見かけたことにする）。
+    FANZA が返さなかった作品（売られなくなった作品）は ::notice に出す。{"tried", "added", "missing": [(slug, cid)]} を返す"""
+    limit = PICKS_REFETCH_PER_RUN if limit is None else limit
+    items, ranks = state["items"], state["ranks"]
+    targets = [(slug, cid) for cid, slug in picks.items() if cid not in archive and cid not in items]
+    stats = {"tried": 0, "added": 0, "missing": []}
+    fails = 0
+    for slug, cid in targets[:limit]:
+        try:
+            rows = call_item_list({"cid": cid, "hits": 1})
+            fails = 0
+        except RuntimeError as e:
+            fails += 1
+            print(f"  ⚠️ 厳選の作品 {cid} を取り直せませんでした: {e}")
+            if fails >= MAX_API_FAILS_IN_ROW:
+                print("  ⏸ 続けて失敗したので、今回の厳選の作品の取り直しはやめます")
+                break
+            continue
+        time.sleep(DMM_INTERVAL_SEC)
+        stats["tried"] += 1
+        fresh = next((p for p in map(parse_api_item, rows) if p and p["cid"] == cid), None)
+        item = None
+        if fresh is not None and day_key(fresh.get("date")) <= today_str:
+            fresh["updated"] = today_str
+            item = catalog_item(fresh)
+        if item:
+            items[cid] = item
+            ranks.setdefault(cid, [CATALOG_MAX_OFFSET, state["cycle"]])
+            stats["added"] += 1
+        else:
+            stats["missing"].append((slug, cid))
+            print(f"::notice title=厳選の作品を取り直せなかった::厳選の作品を取り直せなかった: {slug} {cid}（FANZA が返さなかった作品。読み物の回で厳選を選び直す）")
+    return stats
+
+
+def update_catalog(state, archive, today, top_calls=None, calls=None, new_calls=None, keep=frozenset()):
     """FANZAの人気順（発売済みだけ）の一覧を取って、過去作品に足す・順位を入れ替える・空だった項目を補う。
     ・まず、その日の上位 top_calls×100本（毎日取り直す。その日の人気順）
     ・次に、新着の人気順（最近 NEW_RANK_DAYS 日の発売の、その日の人気順の上位 new_calls×100本）。順位は popularity.json の new に。
@@ -2208,7 +2265,7 @@ def update_catalog(state, archive, today, top_calls=None, calls=None, new_calls=
         if cur + CATALOG_PAGE > CATALOG_LIMIT:  # 決めた深さまで来た → 一回り
             cur = walk_start
             state["cycle_done"] = today_str
-            stats["pruned"] += prune_catalog(state)
+            stats["pruned"] += prune_catalog(state, keep)
             state["cycle"] += 1
         elif got < CATALOG_PAGE:
             short = True  # 深さの手前で一覧が終わった（APIの答えがおかしい）。一回りにも数えず、続きの場所も進めない（次の日にもう一度）
@@ -2510,7 +2567,9 @@ def main():
         print("::warning title=過去作品のファイルを読めませんでした::site/src/data/catalog のファイルが壊れています。過去作品の更新はスキップしました（ファイルは変更していません）")
 
     def catalog_stage():
-        result = update_catalog(catalog, archive, today)
+        picks = load_yomimono_picks()  # 読み物の厳選の作品は外さない・消えていたら取り直す（2026-12-07 #314）
+        result = update_catalog(catalog, archive, today, keep=frozenset(picks))
+        result["picks"] = refetch_picks(catalog, archive, picks, today_str)
         save_catalog(catalog)
         if catalog.get("rank_today"):
             # 人気の動き（失敗しても、過去作品の更新は止めない）
@@ -2523,6 +2582,9 @@ def main():
               f"人気の上位から外れて外した{catalog_result['pruned']}本（過去作品 {len(catalog['items'])}本。人気順の上位{CATALOG_LIMIT}本まで。次は{catalog['cursor']}本目から）")
         print(f"🔥 新着の人気順: {len(catalog.get('popular_new', {}))}本" + ("" if catalog.get("popular_date") == today_str else "（取れなかったので、前の日のまま）")
               + f" / セール中の作品: {catalog_result.get('sales', 0)}本")
+        if catalog_result.get("picks", {}).get("tried"):
+            p_ = catalog_result["picks"]
+            print(f"📚 読み物の厳選の作品: 取り直して足した {p_['added']}本 / 取り直せなかった {len(p_['missing'])}本")
         if catalog_result.get("ranks"):
             r_ = catalog_result["ranks"]
             print(f"📈 人気の動き: 記録中 {r_['tracked']}本（新着の人気順 {'○' if r_['new_ok'] else '×（取れなかった日）'}・全体の人気順 {'○' if r_['all_ok'] else '×（取れなかった日）'}・消した {r_['removed']}本）")

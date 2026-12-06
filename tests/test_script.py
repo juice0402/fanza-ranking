@@ -1372,6 +1372,63 @@ with contextlib.redirect_stdout(buf_b2):
 check("新しく外れる作品が多すぎる（2割をこえる）ときは、その分だけ残し、前から見かけていない作品は外す",
       n_b2 == 15 and len(st_b2["items"]) == 19 and "多すぎ" in buf_b2.getvalue(), (n_b2, len(st_b2["items"])))
 
+# 読み物の厳選の作品は外さない・消えていたら取り直す（2026-12-07 #314）
+st_k = {"items": {**base_p, **{c: dict(crow2[c][1], comment_kind="none") for c in ("cat00002", "cat00004")}},
+        "ranks": {**{c: [50, 3] for c in base_p}, "cat00002": [2, 1], "cat00004": [4, 1]}, "cursor": 101, "cycle": 3, "cycle_done": ""}
+n_k = m_c2.prune_catalog(st_k, frozenset({"cat00002"}))
+check("読み物の厳選に入っている作品は、2回続けて見かけなくても外さない（厳選に無い作品は外す）",
+      n_k == 1 and "cat00002" in st_k["items"] and "cat00002" in st_k["ranks"] and "cat00004" not in st_k["items"], (n_k, sorted(st_k["items"])[:3]))
+yomi_dir = scenario_dir("yomipicks")
+yomi_path = os.path.join(yomi_dir, "yomimono.json")
+json.dump({"updated": TODAY_STR, "articles": {"best": {"picks": [{"cid": "cat00020", "why": "x"}, {"cid": "pick00001", "why": "x"}]},
+                                             "hard": {"picks": [{"cid": "pick00002", "why": "x"}, {"cid": "pick00003", "why": "x"}, {"cid": "arc00001"}]}}},
+          open(yomi_path, "w", encoding="utf-8"), ensure_ascii=False)
+saved_yomi = m_c2.YOMIMONO_PATH
+m_c2.YOMIMONO_PATH = yomi_path
+picks_k = m_c2.load_yomimono_picks()
+check("厳選の cid を記事の slug つきで読む", picks_k == {"cat00020": "best", "pick00001": "best", "pick00002": "hard", "pick00003": "hard", "arc00001": "hard"}, picks_k)
+m_c2.YOMIMONO_PATH = os.path.join(yomi_dir, "nai.json")
+check("読み物のファイルが読めないときは空（止めない）", m_c2.load_yomimono_picks() == {})
+open(yomi_path + ".bad", "w", encoding="utf-8").write("{壊れた")
+m_c2.YOMIMONO_PATH = yomi_path + ".bad"
+check("読み物のファイルが壊れていても空（止めない）", m_c2.load_yomimono_picks() == {})
+m_c2.YOMIMONO_PATH = saved_yomi
+asked_k = []
+def fake_item_list_k(params):
+    asked_k.append(params)
+    if params.get("cid") == "pick00001":
+        return [make_api_item("pick00001", -400, title="厳選の作品")]
+    if params.get("cid") == "pick00003":
+        raise RuntimeError("こたえなし")
+    return []  # 売られなくなった作品
+saved_call = m_c2.call_item_list
+m_c2.call_item_list = fake_item_list_k
+st_r = {"items": {"cat00020": dict(crow2["cat00020"][1])}, "ranks": {"cat00020": [50, 3]}, "cursor": 101, "cycle": 3, "cycle_done": ""}
+buf_r = io.StringIO()
+with contextlib.redirect_stdout(buf_r):
+    res_r = m_c2.refetch_picks(st_r, {"arc00001": {}}, picks_k, TODAY_STR)
+check("毎日の更新にも過去作品にも無い厳選の作品だけを、品番で1本ずつ取り直す",
+      [a_["cid"] for a_ in asked_k] == ["pick00001", "pick00002", "pick00003"] and all(a_.get("hits") == 1 for a_ in asked_k), asked_k)
+check("取れた作品は、ふつうの過去作品の形で足す（コメントなし・順位は分からないまま・いまの一回り）",
+      res_r["added"] == 1 and st_r["items"]["pick00001"]["comment_kind"] == "none" and st_r["items"]["pick00001"]["updated"] == TODAY_STR
+      and st_r["ranks"]["pick00001"] == [m_c2.CATALOG_MAX_OFFSET, 3], (res_r, st_r["ranks"].get("pick00001")))
+check("FANZA が返さなかった作品は、結果の行（::notice）に記事と cid を出す",
+      res_r["missing"] == [("hard", "pick00002")] and "::notice" in buf_r.getvalue() and "厳選の作品を取り直せなかった: hard pick00002" in buf_r.getvalue(), (res_r, buf_r.getvalue()[-200:]))
+asked_k.clear()
+st_r2 = {"items": {}, "ranks": {}, "cursor": 101, "cycle": 3, "cycle_done": ""}
+with contextlib.redirect_stdout(io.StringIO()):
+    res_r2 = m_c2.refetch_picks(st_r2, {}, {f"pick{n:05d}": "best" for n in range(10, 30)}, TODAY_STR, limit=4)
+check("1回に取り直すのは上限の本数まで", len(asked_k) == 4 and res_r2["tried"] == 4, len(asked_k))
+def fake_fail_k(params):
+    asked_k.append(params)
+    raise RuntimeError("こたえなし")
+asked_k.clear()
+m_c2.call_item_list = fake_fail_k
+with contextlib.redirect_stdout(io.StringIO()):
+    res_r3 = m_c2.refetch_picks({"items": {}, "ranks": {}, "cycle": 3}, {}, {f"pick{n:05d}": "best" for n in range(10, 30)}, TODAY_STR)
+check("続けて失敗したら、その回の取り直しはやめる", len(asked_k) == m_c2.MAX_API_FAILS_IN_ROW and res_r3["added"] == 0, len(asked_k))
+m_c2.call_item_list = saved_call
+
 # 失敗のとき
 broken_name = sorted(os.listdir(cat_dir))[0]
 open(os.path.join(cat_dir, broken_name), "w", encoding="utf-8").write("[{broken")

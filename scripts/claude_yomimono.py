@@ -492,6 +492,9 @@ def cmd_list(args):
     out = {"today": today, "slug": slug, "status": "rewrite" if existing else "new", "theme": theme}
     if existing:
         out["previous"] = {"title": existing.get("title"), "written": existing.get("written"), "checked": existing.get("checked")}
+        gone = missing_picks({slug: existing}, ctx["works"])
+        if gone:
+            out["missing_picks"] = gone[0]["missing"]  # 厳選のうち、このサイトのデータに無い作品（選び直す。2026-12-07 #314）
     if len(cands) < PICKS:
         out["status"] = "too_few"
         out["message"] = f"選べる作品が{PICKS}本に満たないため、この記事は書けません。ほかのテーマにしてください"
@@ -501,6 +504,20 @@ def cmd_list(args):
     out["facts"] = facts
     out["candidates"] = cands
     print(cc.dumps_lines(out))  # 1行に1件（Claude が読む量を減らす）
+
+
+def missing_picks(articles, works):
+    """厳選が欠けた記事（2026-12-07 #314）: 厳選の5本のうち、このサイトのデータに無い作品（FANZA で売られなくなった作品など）がある記事。
+    [{"slug", "title", "missing": [cid]}]（slug の順）"""
+    have = {x["cid"] for x in works}
+    out = []
+    for slug in sorted(articles):
+        a = articles[slug]
+        gone = [p["cid"] for p in (a.get("picks") if isinstance(a.get("picks"), list) else [])
+                if isinstance(p, dict) and isinstance(p.get("cid"), str) and p["cid"] not in have]
+        if gone:
+            out.append({"slug": slug, "title": a.get("title"), "missing": gone})
+    return out
 
 
 # ------------------------------------------------------------------
@@ -536,8 +553,10 @@ def cmd_themes(args):
         proposals.append({"genres": [g], "keywords": [], "total": n, "pickable": pickable[g]})
         if len(proposals) >= THEMES_SHOWN:
             break
-    out = {"today": today, "rewrite": rewrite, "builtin": builtin, "new": proposals,
-           "message": ("rewrite があれば、先頭の1本を書き直す。無ければ builtin の先頭、それも無ければ new から1つを選んで新しく書く"
+    missing = missing_picks(articles, ctx["works"])
+    out = {"today": today, "missing": missing, "rewrite": rewrite, "builtin": builtin, "new": proposals,
+           "message": ("missing（厳選が欠けた記事）があれば、先にその記事の厳選だけ選び直す（list --slug <slug> の candidates から、欠けた作品の代わりを選び、理由の文も書き直す）。"
+                       "そのうえで、rewrite があれば、先頭の1本を書き直す。無ければ builtin の先頭、それも無ければ new から1つを選んで新しく書く"
                        "（slug は英小文字・数字・ハイフンの短いローマ字。list --slug <slug> --genres <ジャンル>）")}
     print(cc.dumps_lines(out))
 
