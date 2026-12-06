@@ -7,6 +7,7 @@ import FloorImg from './FloorImg.astro';
 import { FLOORS, campaignEndIso, campaignEndLabel, topMakersIn } from '../lib/floors.js';
 import { endSoonTag } from '../lib/sale.js';
 import { today } from '../lib/data.js';
+import { frontWorks } from '../lib/gacha.js';
 
 // pages: floorSalePages の結果（見せる分だけ）、key: 売り場
 const { pages, key } = Astro.props;
@@ -20,7 +21,8 @@ const f = FLOORS[key];
       <li class="camp" data-sale-end={campaignEndIso(p.end) || undefined}>
         <a class="camp-link" href={p.path}>
           <span class="camp-art" aria-hidden="true">
-            {p.items.slice(0, 3).map((w) => (
+            {/* 表紙は、学生を思わせる設定の作品を使わない（こちらから前に出す所のため。セールのページの一覧には全部並ぶ。2026-12-02） */}
+            {frontWorks(p.items).slice(0, 3).map((w) => (
               <span class="camp-cover">
                 <FloorImg floor={key} url={w.image_url} kind="tiny" />
               </span>

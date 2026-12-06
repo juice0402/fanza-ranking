@@ -7,13 +7,13 @@ import Thumb from './Thumb.astro';
 import { paged, rankHistory } from '../lib/data.js';
 import { itemHref, OUTBOUND_ATTRS } from '../lib/plan.js';
 import { castLine, CAST_LIMIT, dateParts, filterAttrs } from '../lib/items.js';
-import { isMinorTitle } from '../lib/gacha.js';
+import { isSchoolSetting } from '../lib/gacha.js';
 
 // picks: [{ note, item }]、facts: 記事の数字（人気の作品の最高順位を使う。無くてもよい）、id: 見出しの id。
-// こちらから勧める欄なので、未成年を連想させるタイトルの作品は出さない（道具の apply も選ばせない。前の記事のための守り）
+// こちらから勧める欄なので、未成年を連想させるタイトル・学生を思わせる設定の作品（2026-12-02）は出さない（道具の apply も選ばせない。前の記事のための守り）
 // keepVr: 「VR作品を隠す」を選んでいても隠さない（VRの読み物の厳選。2026-10-28）
 const { picks: allPicks, facts = null, id = 'picks-title', title = '注目の作品', keepVr = false } = Astro.props;
-const picks = allPicks.filter((p) => !isMinorTitle(p.item.title));
+const picks = allPicks.filter((p) => !isSchoolSetting(p.item));
 const factBest = new Map((facts?.popular ?? []).map((p) => [p.cid, p.best]));
 const bestOf = (i) => factBest.get(i.cid) ?? rankHistory.get(i.cid)?.bestNew?.rank ?? null;
 const isDebut = (i) => i.genres.includes('デビュー作品');

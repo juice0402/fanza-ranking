@@ -4,7 +4,7 @@
 //   ・内部リンク: 同じジャンルで人気の作品・関連するジャンル・その作品が載った週のまとめ
 // 文はデータで決まった形だけ（評価の言葉は書かない）。こちらから案内する欄には、未成年を連想させるタイトル・名前を出さない
 import { SITE_NAME, addDays, isDay, rankedNames, truncate } from './items.js';
-import { isMinorTitle } from './gacha.js';
+import { isMinorTitle, isSchoolSetting } from './gacha.js';
 import { bestRank } from './popularity.js';
 
 const md = (d) => `${+d.slice(5, 7)}月${+d.slice(8, 10)}日`;
@@ -141,12 +141,12 @@ export function entrySummary(g) {
   return parts.join('');
 }
 
-/** 作品ページの「同じシリーズの作品」（この作品を除いて、発売日の近い順に limit 本。未成年を連想させるタイトルは出さない） */
+/** 作品ページの「同じシリーズの作品」（この作品を除いて、発売日の近い順に limit 本。未成年を連想させるタイトル・学生を思わせる設定の作品は出さない） */
 export function sameSeries(item, group, limit = 6) {
   if (!group) return [];
   const t = Date.parse(item.dateKey);
   return group.items
-    .filter((w) => w.cid !== item.cid && !isMinorTitle(w.title))
+    .filter((w) => w.cid !== item.cid && !isSchoolSetting(w))
     .sort((a, b) => Math.abs(Date.parse(a.dateKey) - t) - Math.abs(Date.parse(b.dateKey) - t) || byNewest(a, b))
     .slice(0, limit);
 }
@@ -166,13 +166,13 @@ export function entryChips(items, byId, key, limit = 8) {
 // ------------------------------------------------------------------
 
 /**
- * ジャンルごとの「人気の作品」の一覧（発売済み・人気順の順位がある作品だけ。全体の人気順と新着の人気順の上のほう。未成年を連想させるタイトルは入れない）。
+ * ジャンルごとの「人気の作品」の一覧（発売済み・人気順の順位がある作品だけ。全体の人気順と新着の人気順の上のほう。未成年を連想させるタイトル・学生を思わせる設定の作品は入れない）。
  * genres: 数えるジャンル（中身のジャンル）。Map(ジャンル → 人気の順に keep 本)
  */
 export function genreTopLists(items, genres, today, keep = 12) {
   const lists = new Map();
   const ranked = items
-    .filter((i) => i.dateKey <= today && (i.popAll || i.popNew) && !isMinorTitle(i.title))
+    .filter((i) => i.dateKey <= today && (i.popAll || i.popNew) && !isSchoolSetting(i))
     .map((i) => ({ i, r: bestRank(i.popAll, i.popNew) }))
     .sort((a, b) => a.r - b.r || byNewest(a.i, b.i));
   for (const { i } of ranked) {
@@ -230,7 +230,7 @@ const GT_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * genre_tops.json → Map(ジャンルの名前 → { date, items })。items は人気の順。
  * このサイトに載っている作品は、そのまま（作品ページへ）。ほかは保存した形から作る（作品ページが無いので、FANZAへ直接）。
- * 未成年を連想させるタイトル・FANZA以外のURL・画像の無い行は捨てる。byCid: このサイトの作品（cid → 作品）
+ * 未成年を連想させるタイトル（このサイトの作品は、学生を思わせる設定も。ランキングのため。2026-12-02）・FANZA以外のURL・画像の無い行は捨てる。byCid: このサイトの作品（cid → 作品）
  */
 export function normalizeGenreTops(raw, byCid = new Map()) {
   const out = new Map();
@@ -243,7 +243,7 @@ export function normalizeGenreTops(raw, byCid = new Map()) {
       if (!r || typeof r !== 'object' || typeof r.c !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(r.c) || seen.has(r.c)) continue;
       const own = byCid.get(r.c);
       if (own) {
-        if (!isMinorTitle(own.title)) items.push(own);
+        if (!isSchoolSetting(own)) items.push(own);
         seen.add(r.c);
         continue;
       }

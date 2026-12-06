@@ -162,7 +162,7 @@ def cmd_list(args):
                 "genres": [g for g in (x.get("genres") or []) if g in cr.CONTENT_GENRES],
                 "debut": cr.DEBUT_GENRE in (x.get("genres") or []),
                 "best_rank": (cr.rank_stats(hist[x["cid"]]) or [None])[0] if x["cid"] in hist else None,
-                "no_pick": cc.title_block_reason(x) == "minor",
+                "no_pick": cc.is_school_setting(x),  # 未成年を連想させるタイトル・学生を思わせる設定の作品（2026-12-02）は選ばない
             } for x in rows]
     print(cc.dumps_lines(out))  # 1行に1件（Claude が読む量を減らす。2026-10-13）
 
@@ -245,7 +245,7 @@ def article_problems(article, items, monthly, today):
             continue
         if cid in seen_cids:
             add(where, f"cid「{cid}」が重複しています")
-        if cc.title_block_reason(by_cid[cid]) == "minor":
+        if cc.is_school_setting(by_cid[cid]):
             add(where, f"cid「{cid}」は注目の作品に選べません（list の no_pick: true。こちらから勧める欄のため）")
         seen_cids.add(cid)
         picked_rows.append(by_cid[cid])
