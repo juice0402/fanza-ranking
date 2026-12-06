@@ -9,18 +9,22 @@ import HotGenres from '../components/HotGenres.astro';
 import VrToggle from '../components/VrToggle.astro';
 import SaleCampaigns from '../components/SaleCampaigns.astro';
 import TenYenHero from '../components/TenYenHero.astro';
-import { all, sale, saleWorks, today, released, upcoming, roundups, ranking, monthGroups, tagGroups, paged, popularity, todayData, faceOfName, birthOfName, coverOfName, contentGenres, events, upcomingEventList, tenYenNow, campaignHrefOf } from '../lib/data.js';
+import MiniShelf from '../components/MiniShelf.astro';
+import { saleNote, topVrShelf } from '../lib/more-shelves.js';
+import { addDays as addDaysVr } from '../lib/items.js';
+import { floorPath } from '../lib/floors.js';
+import { activeFloors, curated, tagByName, all, sale, saleWorks, today, released, upcoming, roundups, ranking, monthGroups, tagGroups, paged, popularity, todayData, faceOfName, birthOfName, coverOfName, contentGenres, events, upcomingEventList, tenYenNow, campaignHrefOf } from '../lib/data.js';
 import { EVENT_PATH } from '../lib/events.js';
 import { itemHref } from '../lib/plan.js';
 import { RANKING_PATH } from '../lib/popularity.js';
-import { SALE_PATH, saleGroups } from '../lib/sale.js';
+import { SALE_PATH, endIso, saleGroups } from '../lib/sale.js';
 import { TOP_SHOWN, birthdaySoon, buildTopics, hotActresses, hotGenres, topEntries, weekDebuts } from '../lib/topics.js';
 import { frontWorks, gachaPool } from '../lib/gacha.js';
 import PickCorner from '../components/PickCorner.astro';
 import GachaCorner from '../components/GachaCorner.astro';
 import SideWeekly from '../components/SideWeekly.astro';
 import SideMonths from '../components/SideMonths.astro';
-import { MONTH_INDEX_PATH, TAG_INDEX_PATH } from '../lib/collections.js';
+import { MONTH_INDEX_PATH, TAG_INDEX_PATH, VR_TAG_NAME } from '../lib/collections.js';
 import { weeklyPath } from '../lib/roundups.js';
 import { SEARCH_PATH } from '../lib/search.js';
 import { FAVORITES_PATH } from '../lib/favorites.js';
@@ -102,7 +106,12 @@ import { assetUrl, inlineScript } from '../lib/assets.js';
 // パソコン（960px〜）の右の欄（作品を探す → きょうの話題 → いま人気の女優 → 人気のジャンル → 週のまとめ → おすすめのコーナー → 月のまとめ）。
 // 運営者の希望「右のカラム（きょうの話題）の下に全て並べる」「作品を探すも右のカラムの上に」。2026-10-05。作品を探すがいつもあるので、右の欄はいつもある。
 // 右の欄は、左の欄（TOP3・セール・発売中・予約）の行をまたいで縦に伸ばす。またぐ行の数 = 左の欄の欄の数（site.css の .home.has-side）
-const mainCount = [top.length > 0, saleCamps.length > 0, true, upcomingGroups.length > 0].filter(Boolean).length;
+// VR の入口（2026-12-02 司令塔の頼み「セールと VR を厚く」。11月に買われた単品の半分が VR）: セール中の VR 作品（少なければ最近の VR 作品）を人気の順に6本と、
+// VR作品の一覧・VR見放題の売り場への入口。セールのすぐ下（スマホも）。「VR作品を隠す」のときは欄ごと隠す（data-vr）。lib/more-shelves.js
+const vrTop = topVrShelf(all, curated, sale, today, addDaysVr);
+const vrTagHref = tagByName.get(VR_TAG_NAME)?.path ?? '';
+const vrFloorHref = activeFloors.includes('vr') ? floorPath('vr') : '';
+const mainCount = [top.length > 0, saleCamps.length > 0, Boolean(vrTop), true, upcomingGroups.length > 0].filter(Boolean).length;
 // おすすめのコーナー・運命の作品を、パソコンでは右の欄（#side-corner）へ移す小さなスクリプト（それぞれのすぐ後ろで動くので、表示がずれない。幅が変われば戻す）。
 // 運命の作品は、HTMLではコーナーより後ろにあるが、右の欄ではいちばん上（first: 先頭に入れる）
 const moveJs = (id, home, first = false) =>
@@ -149,6 +158,29 @@ const GACHA_MOVE_JS = moveJs('gacha', 'gacha-home', true);
         </section>
       )}
 
+    {/* セール中の特集と VR の入口は、TOP3 のすぐ下（スマホも。2026-12-02 司令塔の頼み「セールと VR を厚く」。前はスマホでは話題などのあと）。パソコンは左の欄の TOP3 の下のまま */}
+    {saleCamps.length > 0 && (
+      <section id="sale" class="section" aria-labelledby="sale-title" data-sale-group>
+        <div class="section-head">
+          <h2 id="sale-title" class="section-title">セール中の特集</h2>
+          <p class="section-note">FANZAのキャンペーン{saleDay && `｜${saleDay.m}月${saleDay.d}日時点`}</p>
+        </div>
+        <SaleCampaigns groups={saleCamps} />
+        <p class="more"><a class="btn btn-quiet" href={SALE_PATH}>セール・キャンペーンをすべて見る（{saleTotal.toLocaleString('ja-JP')}本）</a></p>
+      </section>
+    )}
+
+    {vrTop && (
+      <section id="vr-entry" class="section" aria-labelledby="vr-entry-title" data-vr="true">
+        <div class="section-head">
+          <h2 id="vr-entry-title" class="section-title">VR作品</h2>
+          <p class="section-note">{vrTop.kind === 'sale' ? 'セール中のVR作品を人気の順に' : '最近30日のVR作品を人気の順に'}</p>
+        </div>
+        <MiniShelf items={vrTop.items} note={vrTop.kind === 'sale' ? saleNote : () => ''} saleEnd={vrTop.kind === 'sale' ? (i) => (i.sale?.end ? endIso(i.sale.end) : '') : () => ''} />
+        {vrFloorHref && <p class="more"><a class="btn btn-quiet" href={vrFloorHref}>VR見放題の作品を見る</a></p>}
+      </section>
+    )}
+
       <div class="home-side">
       {/* つづきから（2026-11-12 #256）: この端末で最近見た女優6人・作品3本（public/recent.js。記録は localStorage だけ）。
           記録がある人（html.has-recent。Base.astro の <head> が付ける）にだけ場所を出し、すぐ下にそのまま入れたスクリプトが読みこむそばに中身を入れる（下がずれない）。
@@ -188,6 +220,9 @@ const GACHA_MOVE_JS = moveJs('gacha', 'gacha-home', true);
           <a class="chip-link" href={MAKER_INDEX_PATH}>メーカー検索</a>
           {latestRoundup && <a class="chip-link only-narrow" href={weeklyPath(latestRoundup.week_start)}>週のまとめ</a>}
           {monthGroups.length > 0 && <a class="chip-link only-narrow" href={MONTH_INDEX_PATH}>月のまとめ</a>}
+          {/* VR の入口（2026-12-02）: VR作品の一覧と、VR見放題の売り場。スマホの「週のまとめ・月のまとめ」の行のあと（その行の並びは変えない） */}
+          {vrTagHref && <a class="chip-link" href={vrTagHref}>VR作品</a>}
+          {vrFloorHref && <a class="chip-link" href={vrFloorHref}>VR見放題</a>}
         </nav>
       </section>
       {hot.length > 0 && (
@@ -228,17 +263,6 @@ const GACHA_MOVE_JS = moveJs('gacha', 'gacha-home', true);
       <SideMonths />
       </div>
 
-
-    {saleCamps.length > 0 && (
-      <section id="sale" class="section" aria-labelledby="sale-title" data-sale-group>
-        <div class="section-head">
-          <h2 id="sale-title" class="section-title">セール中の特集</h2>
-          <p class="section-note">FANZAのキャンペーン{saleDay && `｜${saleDay.m}月${saleDay.d}日時点`}</p>
-        </div>
-        <SaleCampaigns groups={saleCamps} />
-        <p class="more"><a class="btn btn-quiet" href={SALE_PATH}>セール・キャンペーンをすべて見る（{saleTotal.toLocaleString('ja-JP')}本）</a></p>
-      </section>
-    )}
 
     <section id="released" class="section" aria-labelledby="released-title">
       <div class="section-head">

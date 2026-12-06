@@ -66,6 +66,8 @@ run "検索結果に出る説明文（ページごとの数字入り）の部品
 
 run "作品ページの「次に見るもの」の部品 (Node.js)" node tests/test_stay.mjs
 
+run "作品ページ・トップの次のページへの棚（セール中・100円・VR）の部品 (Node.js)" node tests/test_more_shelves.mjs
+
 run "RSS（新着のお知らせの配信）の部品 (Node.js)" node tests/test_feed.mjs
 
 run "読み物（/yomimono/）の部品 (Node.js)" node tests/test_yomimono.mjs
