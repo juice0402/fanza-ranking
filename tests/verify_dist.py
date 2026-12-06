@@ -1502,14 +1502,23 @@ if _shown_m and _up_m:
 # 作品を探す・いま人気の女優・人気のジャンル・きょうの話題・週のまとめ・月のまとめは .home-side の中。おすすめのコーナーは、HTMLではスマホの場所（発売中の中）にあり、パソコンのときだけ小さなスクリプトで右の欄へ移す
 home_m = re.search(r'<div class="home has-side" style="--side-span: (\d+)(?:; --side-start: 3)?">', home_html)  # 10円セールの開催中は、大きな案内の下の行から（--side-start）
 side_start = home_html.find('<div class="home-side">')
-side_end = min([p for p in (home_html.find('<section id="sale"'), home_html.find('<section id="released"')) if p >= 0] or [-1])
+# セール中の特集と VR の入口は、TOP3 のすぐ下（右の欄の前。スマホでも上のほうに。2026-12-02 司令塔の頼み「セールと VR を厚く」）
+side_end = home_html.find('<section id="released"')
 side_html = home_html[side_start:side_end] if 0 <= side_start < side_end else ""
-check("トップは .home で包まれ、右の欄（.home-side）が TOP3 の後・セール/発売中の前にある", home_m is not None and side_html != "" and home_html.find('<section id="ranking"') < side_start, (home_m.group(0) if home_m else None, side_start, side_end))
+_sale_at, _vr_at = home_html.find('<section id="sale"'), home_html.find('<section id="vr-entry"')
+check("トップは .home で包まれ、TOP3 → セール中の特集 → VR作品（あるものだけ）→ 右の欄（.home-side）→ 発売中 の順", home_m is not None and side_html != ""
+      and home_html.find('<section id="ranking"') < side_start and all(home_html.find('<section id="ranking"') < x < side_start for x in (_sale_at, _vr_at) if x >= 0)
+      and (_sale_at < 0 or _vr_at < 0 or _sale_at < _vr_at), (home_m.group(0) if home_m else None, side_start, side_end, _sale_at, _vr_at))
+_vr_sec = re.search(r'<section id="vr-entry"[^>]*>(.*?)</section>', home_html, re.S)
+check("トップの VR作品の欄は「VR作品を隠す」で欄ごと隠れ（data-vr）、小さな表紙の棚と、VR見放題の売り場があればその入口がある",
+      _vr_sec is None or ('data-vr="true"' in _vr_sec.group(0)[:200] and 'class="mini-shelf"' in _vr_sec.group(1)
+                          and ('href="/vr/"' in _vr_sec.group(1)) == os.path.isfile(os.path.join(DIST, "vr", "index.html"))),
+      _vr_sec.group(0)[:200] if _vr_sec else None)
 side_ids = [i for i in ("hot", "genres", "topics") if f'<section id="{i}"' in home_html]
 check("右の欄に、作品を探す（いちばん先）と、ある欄（いま人気の女優・人気のジャンル・きょうの話題）がすべて入っている",
       side_html.find('<section class="find"') >= 0 and all(f'<section id="{i}"' in side_html for i in side_ids) and side_html.find('<section class="find"') < min([side_html.find(f'<section id="{i}"') for i in side_ids] or [len(side_html)]), side_ids)
-main_ids = [home_html.find('<section id="ranking"') >= 0, home_html.find('<section id="sale"') >= 0, True, home_html.find('<section id="upcoming"') >= 0]
-check(f"右の欄がまたぐ行の数（--side-span）= 左の欄の欄の数（TOP3・セール・発売中・予約のうち、あるもの）", home_m is not None and int(home_m.group(1)) == sum(main_ids), (home_m.group(1) if home_m else None, main_ids))
+main_ids = [home_html.find('<section id="ranking"') >= 0, home_html.find('<section id="sale"') >= 0, home_html.find('<section id="vr-entry"') >= 0, True, home_html.find('<section id="upcoming"') >= 0]
+check(f"右の欄がまたぐ行の数（--side-span）= 左の欄の欄の数（TOP3・セール・VR作品・発売中・予約のうち、あるもの）", home_m is not None and int(home_m.group(1)) == sum(main_ids), (home_m.group(1) if home_m else None, main_ids))
 find_html = re.search(r'<section class="find"[\s\S]*?</section>', side_html)
 side_month_counts = {}
 for x in curated.values():
@@ -2546,7 +2555,9 @@ check("作品を探すの1つ目は「新着の人気ランキング」（横い
 if find_nav:
     labels_ = [strip_tags(x) for x in re.findall(r'<a class="chip-link[^"]*" href="[^"]*">(.*?)</a>', find_nav.group(0))]
     want_ = ["新着の人気ランキング"] + (["ジャンル検索"] if 'href="/tag/"' in find_nav.group(0) else []) + ["女優検索", "メーカー検索"] + (["週のまとめ"] if rounds else []) + (["月のまとめ"] if 'href="/month/"' in find_nav.group(0) else [])
-    check("作品を探すのボタンの並びと名前: 新着の人気ランキング → ジャンル検索・女優検索・メーカー検索 → 週のまとめ（左）・月のまとめ（右）（運営者の希望。2026-10-05）", labels_ == want_, labels_)
+    # VR の入口（2026-12-02 司令塔の頼み）: VR作品（ジャンルのページ）・VR見放題（売り場）は、週のまとめ・月のまとめの行のあと
+    want_ += (["VR作品"] if re.search(r'class="chip-link" href="/tag/[^"]+/">VR作品<', find_nav.group(0)) else []) + (["VR見放題"] if os.path.isfile(os.path.join(DIST, "vr", "index.html")) else [])
+    check("作品を探すのボタンの並びと名前: 新着の人気ランキング → ジャンル検索・女優検索・メーカー検索 → 週のまとめ（左）・月のまとめ（右）→ VR作品・VR見放題（運営者の希望。2026-10-05・2026-12-02）", labels_ == want_, labels_)
 
 # セール・キャンペーン（/sale/。sale.json から。キャンペーンは終わりが近い順・終わったものはブラウザで隠す）
 print("\n■ セール・キャンペーン")
@@ -3029,16 +3040,17 @@ for pth in _item_pages:
         here.append("人気の順にの数")
     if any(is_minor_title(t) for t in shown_titles):
         here.append("未成年を連想させるタイトル")
-    # 小さな表紙の棚（同じシリーズ・同じ出演者/メーカー・同じジャンルで人気。2026-10-07 から3つ）: どれも6本まで・同じ作品が2つの棚に出ない・その作品自身は出ない
+    # 小さな表紙の棚（同じシリーズ・同じ出演者/メーカー・同じジャンルで人気。2026-10-07 から3つ。2026-12-02 から 出演者のセール中・100円のセール・VR の3つを足して6つまで）:
+    # どれも6本まで・同じ作品が2つの棚に出ない・その作品自身は出ない
     shelves_ = re.findall(r'<ul class="mini-shelf">(.*?)</ul>', raw_, re.S)
     shelf_links = [h_ for sh_ in shelves_ for h_ in re.findall(r'<a class="mini-card" href="([^"]+)"', sh_)]
-    if any(len(re.findall(r'class="shelf-cell mini-cell"', sh_)) > 6 for sh_ in shelves_) or len(shelves_) > 3:
+    if any(len(re.findall(r'class="shelf-cell mini-cell"', sh_)) > 6 for sh_ in shelves_) or len(shelves_) > 6:
         here.append("小さな表紙の棚の本数")
     if len(set(shelf_links)) != len(shelf_links) or item_href(cid_) in shelf_links:
         here.append("棚の重なり・その作品自身")
     if here:
         bad_stay.append((cid_, here))
-check(f"作品ページ（{len(_item_pages)}ページ）の次に見るもの: セール中の作品だけに札（と sale.js）・運命の作品（/data/gacha.json・その作品を除く）・小さな表紙の棚は3つまで・どれも6本まで・同じ作品が2つの棚に出ない・人気の順に（2人ぶんまで・何本めか・前と次の1〜2行）・未成年を連想させるタイトルを出さない",
+check(f"作品ページ（{len(_item_pages)}ページ）の次に見るもの: セール中の作品だけに札（と sale.js）・運命の作品（/data/gacha.json・その作品を除く）・小さな表紙の棚は6つまで・どれも6本まで・同じ作品が2つの棚に出ない・人気の順に（2人ぶんまで・何本めか・前と次の1〜2行）・未成年を連想させるタイトルを出さない",
       not bad_stay, bad_stay[:2])
 # 女優のページの「次に見る女優」（2026-11-12 案B「順に見る道」。lib/stay.js の nextActressesOf）: 6人まで・自分のページは無い・順位の数字なし・顔の下は「共演○本」か「同じメーカー」
 _na_bad = []
