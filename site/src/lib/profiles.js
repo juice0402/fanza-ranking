@@ -346,8 +346,9 @@ export function indexCoverage(index) {
  * 出せるときは { date, items }（items は 1〜RANKING_MAX 本。順位・品番・題名・リンク・画像・メーカー・出演者・VRか）
  * VRか（vr）: データの vr（取得のときにジャンルなどから判定したもの）が true、または、題名の【VR】、
  *   または、当サイトに同じ品番の作品があって、そのジャンルなどからVRと分かるもの（vrCids: そうした品番の集まり（Set））
+ * skip({ cid, title }): 入れない作品（トップの TOP3 の代わりに出すので、学生を思わせる設定の作品。2026-12-02。lib/data.js が渡す）
  */
-export function rankingForDisplay(raw, today, vrCids = new Set()) {
+export function rankingForDisplay(raw, today, vrCids = new Set(), skip = () => false) {
   if (!raw || typeof raw !== 'object' || !isRealDay(raw.date) || !Array.isArray(raw.items)) return null;
   if (daysBetween(today, raw.date) > RANKING_STALE_DAYS) return null;
   const items = [];
@@ -356,7 +357,7 @@ export function rankingForDisplay(raw, today, vrCids = new Set()) {
     const cid = String(r.cid ?? '').trim();
     const title = String(r.title ?? '').trim();
     const url = safeHttpsUrl(r.url, FANZA_LIST_HOSTS);
-    if (!/^[A-Za-z0-9_-]+$/.test(cid) || !title || !url) continue;
+    if (!/^[A-Za-z0-9_-]+$/.test(cid) || !title || !url || skip({ cid, title })) continue;
     items.push({
       rank: items.length + 1, // 抜けがあっても、表示する順位は 1,2,3… とそろえる
       cid,

@@ -1,9 +1,10 @@
 // 作品ページの「次に見るもの」の部品（運営者の希望「サイト滞在時間を伸ばしたい」。2026-10-06。画面に依存しない。tests/test_stay.mjs）。
 // 検索から作品ページに来た人が、そこで帰らずに、次の作品・女優・セールへ進めるように:
 //   次の新作（この作品の出演者の、予約受付中の作品）・同じ出演者/メーカーの作品（小さな表紙の棚）
-// どちらも、こちらから案内する欄なので、未成年を連想させるタイトルの作品は入れない（運命の作品・きょうの話題と同じ）
+// どちらも、こちらから案内する欄なので、未成年を連想させるタイトル・学生を思わせる設定（isSchoolSetting。2026-12-02）の作品は入れない（運命の作品・きょうの話題と同じ）。
+// 「人気の順に」も同じ（いま開いている作品のページだけは、その作品の位置を出すために入れる）
 import { relatedItems } from './items.js';
-import { isMinorTitle } from './gacha.js';
+import { isSchoolSetting } from './gacha.js';
 import { bestRank } from './popularity.js';
 import { FLOORS, FLOOR_GENRE_OK, floorItemPagePath } from './floors.js';
 
@@ -21,7 +22,7 @@ export function nextWorksOf(item, byName, today, { limit = NEXT_WORKS_SHOWN, max
   const found = [];
   const names = [];
   for (const name of item.actress) {
-    const works = (byName.get(name)?.items ?? []).filter((w) => w.dateKey > today && !seen.has(w.cid) && !isMinorTitle(w.title));
+    const works = (byName.get(name)?.items ?? []).filter((w) => w.dateKey > today && !seen.has(w.cid) && !isSchoolSetting(w));
     if (works.length) names.push(name);
     for (const w of works) {
       seen.add(w.cid);
@@ -32,9 +33,9 @@ export function nextWorksOf(item, byName, today, { limit = NEXT_WORKS_SHOWN, max
   return { names, items: found.slice(0, limit) };
 }
 
-/** 同じ出演者・メーカーの作品（relatedItems と同じ選び方で、未成年を連想させるタイトルの作品を除いて limit 本） */
+/** 同じ出演者・メーカーの作品（relatedItems と同じ選び方で、未成年を連想させるタイトル・学生を思わせる設定の作品を除いて limit 本） */
 export function relatedForPage(item, all, limit = RELATED_SHOWN) {
-  return relatedItems(item, all, limit * 3).filter((w) => !isMinorTitle(w.title)).slice(0, limit);
+  return relatedItems(item, all, limit * 3).filter((w) => !isSchoolSetting(w)).slice(0, limit);
 }
 
 // ---------- 作品ページの「ほかの売り場から」（2026-11-06 運営者「動画好きな人は同人とかブックスでも絶対に釣れる。売り場のリンクも1個ずつくらい」。連絡 C-025 の「買いに来る理由」） ----------
@@ -58,7 +59,7 @@ function pickIndex(floors) {
     const byGenre = new Map();
     // 売り場の作品は人気の高い順（lib/floors.js の byRank）なので、最初に見つかったものがいちばん人気
     for (const it of floors?.[key]?.items ?? []) {
-      if (isMinorTitle(it.title)) continue;
+      if (isSchoolSetting(it)) continue;
       if (FLOOR_PICKS_BY_CAST.includes(key)) {
         for (const name of it.actress ?? []) if (!byName.has(name)) byName.set(name, it);
       } else {
@@ -133,16 +134,16 @@ export function byPopularity(a, b) {
 }
 
 /**
- * その人の作品を人気の順に（発売前の作品・未成年を連想させるタイトルの作品・出演者が maxCast 人より多い作品〔総集編・オムニバス〕は除く。
+ * その人の作品を人気の順に（発売前の作品・未成年を連想させるタイトルや学生を思わせる設定の作品・出演者が maxCast 人より多い作品〔総集編・オムニバス〕は除く。
  * この作品だけは、発売前でも入れて位置を出す。2026-11-12 の写真で「前の作品」に「ほか50名」の総集編が出たので、総集編も除いた）
  */
 export function walkList(item, works, today, maxCast = NEXT_WORKS_MAX_CAST) {
-  return works.filter((w) => w.cid === item.cid || (w.dateKey <= today && w.actress.length <= maxCast && !isMinorTitle(w.title))).sort(byPopularity);
+  return works.filter((w) => w.cid === item.cid || (w.dateKey <= today && w.actress.length <= maxCast && !isSchoolSetting(w))).sort(byPopularity);
 }
 
-/** その人の、いちばん人気の作品（発売済み・未成年を連想させるタイトルと総集編〔出演者が maxCast 人より多い〕は除く。exclude の作品は除く）。無ければ null */
+/** その人の、いちばん人気の作品（発売済み・未成年を連想させるタイトルや学生を思わせる設定の作品と総集編〔出演者が maxCast 人より多い〕は除く。exclude の作品は除く）。無ければ null */
 export function topWorkOf(works, today, exclude = '', maxCast = NEXT_WORKS_MAX_CAST) {
-  return works.filter((w) => w.cid !== exclude && w.dateKey <= today && w.actress.length <= maxCast && !isMinorTitle(w.title)).sort(byPopularity)[0] ?? null;
+  return works.filter((w) => w.cid !== exclude && w.dateKey <= today && w.actress.length <= maxCast && !isSchoolSetting(w)).sort(byPopularity)[0] ?? null;
 }
 
 /**

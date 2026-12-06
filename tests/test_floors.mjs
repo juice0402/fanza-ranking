@@ -524,5 +524,51 @@ console.log('■ 作品検索・女の子検索の本数は、絞り込んだと
   }
 }
 
+console.log('\n■ 学生を思わせる設定の作品は前に出さない（2026-12-02。lib/gacha.js の isSchoolSetting。売り場の作品・作品ページ・一覧からは消さない）');
+{
+  const sRaw = {
+    updated: today,
+    ranks: { d_100021: 1, d_100022: 2, d_100023: 3 },
+    items: [
+      row(21, { genres: ['巨乳', 'セーラー服'], maker: 'サークルS', maker_id: 299, price: 550, list_price: 1100 }), // いちばん人気・学生のジャンル
+      row(22, { maker: 'サークルS', maker_id: 299, price: 550, list_price: 1100 }),
+      row(23, { maker: 'サークルS', maker_id: 299 }),
+      row(24, { genres: ['巨乳', 'スクール水着'], date: '2026-11-20 00:00:00' }), // 予約・学生のジャンル
+      row(25, { date: '2026-11-21 00:00:00' }), // 予約
+    ],
+  };
+  const sf = L.normalizeFloor(sRaw, 'doujin', today);
+  const sc = sf.items.map((i) => i.cid);
+  check('売り場の作品には残る（作品ページ・一覧・作品検索のため）', sc.includes('d_100021') && sc.includes('d_100024'), sc);
+  check('運命の作品の候補（floorGachaPool）に入れない', L.floorGachaPool(sf.items).map((r) => r.c).join() === 'd_100022,d_100023', L.floorGachaPool(sf.items).map((r) => r.c));
+  const sById = new Map(L.floorMakers(sf.items, 'doujin', 1).map((g) => [g.id, g]));
+  const i23 = sf.items.find((i) => i.cid === 'd_100023');
+  check('作品ページの「同じサークルの作品」（sameMaker）に入れない', L.sameMaker(i23, sById).map((i) => i.cid).join() === 'd_100022', L.sameMaker(i23, sById).map((i) => i.cid));
+  check('作品ページの「○○で人気の作品」（popularInFloorGenre）に入れない', L.popularInFloorGenre(i23, sf.items).items.map((i) => i.cid).join() === 'd_100022', L.popularInFloorGenre(i23, sf.items));
+  const sEr = L.floorEntityRanking(sf.items, 'maker');
+  check('人気サークルランキング（floorEntityRanking）: 数えない・表紙に出さない', sEr[0]?.name === 'サークルS' && sEr[0].count === 2 && sEr[0].items.map((i) => i.cid).join() === 'd_100022,d_100023', sEr[0]);
+  check('セールのページの「セール中の人気作品」（floorSaleShelf）に並べない', L.floorSaleShelf(sf.items, 'doujin').map((i) => i.cid).join() === 'd_100022,d_100023');
+  const sTp = L.floorTopics(sf.items, null, today);
+  check('売り場のトップの「きょうの話題」（floorTopics）に入れない・順位も外したあとの人気ランキングの順位', sTp.every((t) => !['d_100021', 'd_100024'].includes(t.item.cid))
+    && sTp[0]?.item.cid === 'd_100022' && sTp[0].text.includes('人気ランキング1位') && sTp.some((t) => t.label === '予約で人気' && t.item.cid === 'd_100025'), sTp.map((t) => [t.label, t.item.cid, t.text]));
+  const sItems = [
+    { floor: 'amateur', cid: 'b1', rank: 1, dateKey: '2026-09-01', upcoming: false, title: 'x', genres: ['女教師'] },
+    { floor: 'amateur', cid: 'b2', rank: 2, dateKey: '2026-09-01', upcoming: false, title: 'y', genres: [] },
+  ];
+  const sH = L.normalizeFloorRankHistory({ amateur: { b1: { d: '2026-10-10', r: [1, 1, 1] }, b2: { d: '2026-10-10', r: [2, 2, 2] } } }).amateur;
+  const sWk = L.floorPeriodRanking(sItems, sH, '2026-10-12', 7);
+  check('週間・月間ランキング（floorPeriodRanking）に並べない（記録のある日数には数える）', sWk.list.map((r) => r.item.cid).join() === 'b2' && sWk.recorded === 3, sWk.list.map((r) => r.item.cid));
+  const gtOut = L.normalizeFloorGenreTops({ amateur: { 巨乳: { date: '2026-10-10', items: [{ c: 'b1' }, { c: 'b2' }] } } }, { amateur: new Map(sItems.map((i) => [i.cid, i])) });
+  check('女の子のタイプの「で人気 TOP」（normalizeFloorGenreTops）: このサイトの作品は学生のジャンルなら入れない', gtOut.amateur.get('巨乳')?.items.map((i) => i.cid).join() === 'b2', gtOut.amateur.get('巨乳')?.items.map((i) => i.cid));
+  const amR = (n, extra = {}) => ({ cid: `amt${String(n).padStart(5, '0')}`, title: `作った素人作品その${n}`, url: `https://al.fanza.co.jp/?lurl=a${n}`, image_url: `https://pics.dmm.co.jp/digital/amateur/amt${n}/amt${n}jp.jpg`,
+    date: '2026-09-20 10:00:00', maker: '作ったメーカー', maker_id: 300, actress: [], genres: ['巨乳'], formats: [], sales: [], price: 343, list_price: 490, campaign: { title: '作ったセール', begin: '2026-10-07' }, ...extra });
+  const sSale = L.normalizeFloorSale({ checked: '2026-10-12 10:20', amateur: { date: '2026-10-12', campaigns: [{ title: '作ったセール', begin: '', end: '2026-10-20 23:59', n: 5 }],
+    extra: [{ ...amR(41, { genres: ['ルーズソックス'] }), rank: 1 }, { ...amR(42), rank: 2 }, { ...amR(43), rank: 3 }] } }, { amateur: new Set() }, '2026-10-12');
+  check('このサイトに無いセール中の作品（normalizeFloorSale の extras）は、データには残す（セールのページの一覧に並ぶ）', sSale.amateur.extras.map((i) => i.cid).join() === 'amt00041,amt00042,amt00043', sSale.amateur.extras.map((i) => i.cid));
+  check('セールのページの「セール中の人気作品」の棚（floorSaleShelf）には、このサイトに無い作品でも並べない', L.floorSaleShelf([], 'amateur', sSale).map((i) => i.cid).join() === 'amt00042,amt00043');
+  check('セールのページ（floorSalePages。一覧）には、学生を思わせる設定の作品も並べる（ページを作る条件も今までどおり）', L.floorSalePages([], 'amateur', sSale)[0]?.items.map((i) => i.cid).join() === 'amt00041,amt00042,amt00043',
+    L.floorSalePages([], 'amateur', sSale).map((p) => p.items.map((i) => i.cid)));
+}
+
 console.log(`\n=== ${pass}/${pass + fail} 合格 ===`);
 process.exit(fail ? 1 : 0);

@@ -19,6 +19,7 @@ import {
   floorPath, floorRankNote, floorRanking, floorRankingName, floorRankingPath, floorGirlsPath, FLOOR_PERIODS, floorPeriodPath, floorSaleCount, floorSaleHistoryPath, floorSaleItems, floorSalePath, floorSearchHint, floorSearchPath, floorTopics, floorUpcoming, hubThemes, priceNote,
 } from '../../lib/floors.js';
 import { listIndexable } from '../../lib/plan.js';
+import { frontWorks } from '../../lib/gacha.js';
 import { SITE_NAME, SITE_URL, breadcrumbLd, dateParts } from '../../lib/items.js';
 import { assetUrl, inlineScript } from '../../lib/assets.js';
 
@@ -30,9 +31,11 @@ const { floor: key } = Astro.params;
 const f = FLOORS[key];
 const data = floors[key];
 const items = data.items;
+// ランキング・新作で人気・予約・形式別の上位は、こちらから前に出す所なので、学生を思わせる設定の作品を並べない（2026-12-02。lib/gacha.js の isSchoolSetting）
+const front = frontWorks(items);
 const day = data.updated ? dateParts(data.updated) : null;
 const dayLabel = day ? `${day.m}月${day.d}日` : '毎日';
-const ranking = floorRanking(items, FLOOR_HUB_SHOWN + 3);
+const ranking = floorRanking(front, FLOOR_HUB_SHOWN + 3);
 const top3 = ranking.slice(0, 3);
 const rest = ranking.slice(3);
 const hist = floorRankHistory[key];
@@ -42,10 +45,10 @@ const sale = floorSaleItems(items);
 const maxOff = floorMaxOff(sale);
 const salePages = floorSalePageGroups[key];
 const topics = floorTopics(items, hist, data.updated);
-const newPop = data.updated ? floorNewPopular(items, data.updated) : [];
-const upcomingList = floorUpcoming(items);
+const newPop = data.updated ? floorNewPopular(front, data.updated) : [];
+const upcomingList = floorUpcoming(front);
 const cols = floorCollectionGroups[key];
-const types = cols.type;
+const types = cols.type.map((g) => ({ ...g, top3: frontWorks(g.items).slice(0, 3) })).filter((g) => g.top3.length > 0);
 const themes = hubThemes(cols.theme);
 const hot = ['maker', 'author'].filter((by) => floorEntityRankings[key][by]?.length >= 3).map((by) => ({ by, label: floorEntityLabel(f, by), path: floorEntityRankingPath(key, by), rows: floorEntityRankings[key][by].slice(0, 3) }));
 // ほかの売り場（2026-10-10 から8つ。2つより多いときは、短い名前で4つずつ。トップの「作品を探す」の下と同じ）
@@ -208,7 +211,7 @@ const pageLd = { '@context': 'https://schema.org', '@type': 'CollectionPage', na
                   <h3 class="subsection-title">{DOUJIN_TYPES.find((t) => t.slug === g.slug)?.short ?? g.name}</h3>
                   <a class="subsection-more" href={g.path}>TOPを見る</a>
                 </div>
-                <FloorTop3 items={g.items.slice(0, 3)} eager={false} />
+                <FloorTop3 items={g.top3} eager={false} />
               </div>
             ))}
           </div>
