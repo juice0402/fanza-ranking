@@ -3656,8 +3656,11 @@ for _fk in _FD.FLOORS:
         _fraw = read_raw(_fsp)
         _fcnt = re.search(r'<p id="fs-count"[^>]*>(.*?)</p>', _fraw, re.S)
         _fct = strip_tags(_fcnt.group(1)).strip() if _fcnt else None
+        # 載っている本数は、ページの本文（<main>）の中だけで探す。上の帯（10円セールの「同人 116本」など）はほかの売り場の数で、
+        # たまたま同じ数になると公開が止まっていた（2026-12-06：コミック116本と同人の10円セール116本）
+        _fmain = re.search(r'<main\b.*?</main>', read(_fsp), re.S)
         if _fct != f"{_fblank}{_funit}条件で絞り込むと、{_fnote}が出ます" or 'class="ws-num ws-num-blank"' not in _fcnt.group(1) or 'aria-hidden="true"' not in _fcnt.group(1) \
-                or f"{len(_fshow):,}{_funit}" in strip_tags(read(_fsp)):
+                or not _fmain or f"{len(_fshow):,}{_funit}" in strip_tags(_fmain.group(0)):
             _fcnt_bad.append((rel(_fsp), _fct))
     check(f"{_flabel}: 作品検索・女の子検索の条件なしの本数は「{_fblank}本」「{_fblank}人」で、載っている本数をページに出さない", not _fcnt_bad, _fcnt_bad)
     _gj = os.path.join(DIST, "data", f"{_fk}-gacha.json")
