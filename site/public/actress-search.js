@@ -316,6 +316,12 @@
   }
 
   // 画像・リンクとして使ってよいURLか（FANZA(DMM)の https だけ）
+  // DMM のリンクのIDの末尾を、このページの種類にそろえる（ビルドが <html data-af="99X"> を付ける。lib/affiliate.js。2026-12-02）
+  function afUrl(url) {
+    var s = typeof document !== 'undefined' && document.documentElement ? document.documentElement.getAttribute('data-af') : '';
+    return url && /^99[0-9]$/.test(s || '') ? String(url).replace(/(af_id=[A-Za-z0-9_.]+-)990(?![0-9])/, '$1' + s) : url;
+  }
+
   function safeUrl(url, hosts) {
     if (typeof url !== 'string') return '';
     // ホストのあとに来てよいのは、ポート番号（数字）と、パス・?・#・終わりだけ。
@@ -338,9 +344,9 @@
 
   // 「FANZAで全作品を見る」のURL: 行の l があればそれ、無ければ形（index.list の {ID}）に id を入れる（FANZAの https だけ）
   function listUrl(row, template) {
-    if (row.l) return safeUrl(row.l, ['fanza.co.jp', 'dmm.co.jp']);
+    if (row.l) return afUrl(safeUrl(row.l, ['fanza.co.jp', 'dmm.co.jp']));
     if (!row.id || !/^\d{1,12}$/.test(String(row.id)) || typeof template !== 'string' || template.split('{ID}').length !== 2) return '';
-    return safeUrl(template.replace('{ID}', String(row.id)), ['fanza.co.jp', 'dmm.co.jp']);
+    return afUrl(safeUrl(template.replace('{ID}', String(row.id)), ['fanza.co.jp', 'dmm.co.jp']));
   }
 
   // 検索結果の「所属：○○」（索引の agencies にある事務所だけ）
@@ -377,6 +383,7 @@
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
+      afUrl: afUrl,
       normalizeText: normalizeText,
       parseRange: parseRange,
       parseRanges: parseRanges,

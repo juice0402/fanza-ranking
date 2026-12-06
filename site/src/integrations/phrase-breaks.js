@@ -1,10 +1,12 @@
 // ビルドの最後に、できあがった全ページのHTMLの日本語の文章へ、文節の区切り（<wbr>）を足す Astro の拡張。
+// ついでに、DMM のリンクのアフィリエイトIDを、ページの種類ごとの末尾にする（lib/affiliate.js。2026-12-02）。
 // 中身は site/src/lib/phrase.js（なぜ必要か・しくみはそちら）。ページごとに手で印を付ける必要は無い（作品のコメントなど、あとから増える文章も、自動で対象になる）。
 // 開発サーバー（npm run dev）では動かない（ビルドしたときだけ）。
 // 失敗してもサイトの公開は止めない（そのときは、区切りが入らず、文章が以前の折り返し方になるだけ）。足りないことは tests/verify_dist.py が見つける。
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { phraseDirectory } from '../lib/phrase.js';
+import { afSuffixFor, pagePathOfFile, rewriteAfIds } from '../lib/affiliate.js';
 
 /** JSONの作品の一覧を読む（読めない・形が違うときは空） */
 function readItems(file) {
@@ -37,8 +39,9 @@ export default function phraseBreaks() {
     hooks: {
       'astro:build:done': ({ dir, logger }) => {
         try {
-          const changed = phraseDirectory(fileURLToPath(dir), namesFromData());
-          logger.info(`日本語の文章に、文節の区切りを入れました（${changed}ページ）`);
+          // ついでに、DMM のリンクのアフィリエイトIDをページの種類の末尾にする（lib/affiliate.js。2026-12-02）
+          const changed = phraseDirectory(fileURLToPath(dir), namesFromData(), (html, rel) => rewriteAfIds(html, afSuffixFor(pagePathOfFile(rel))));
+          logger.info(`日本語の文章に、文節の区切りを入れ、DMM のリンクのIDをページの種類に合わせました（${changed}ページ）`);
         } catch (e) {
           logger.warn(`文節の区切りを入れられませんでした（文章は、これまでの折り返し方になります）: ${e && e.message ? e.message : e}`);
         }
