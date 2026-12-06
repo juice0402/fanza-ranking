@@ -11,6 +11,7 @@ import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -536,9 +537,41 @@ def probe_sale_ends():
         say(f"- {key}: キャンペーン {camp_n}件・終わりの日時あり {end_n}件・終わりの時刻 {dict(ends.most_common(5))}・項目 {dict(keys.most_common(3))}・セールらしい札（数字は#） {dict(sale_tags.most_common(6))}")
 
 
+def probe_affiliate_suffixes():
+    """24: API 用のアフィリエイトID（末尾990〜999）が使えるか。ページの種類ごとに ID を分ける前の確かめ（2026-12-02）。
+    末尾だけを変えて ItemList を1件ずつ呼び、応答の affiliateURL の af_id がその末尾になるかを見る（ID そのものは出さない）"""
+    say("## 24. アフィリエイトIDの末尾（990〜999・くらべに 989 と 900）")
+    base = AFFILIATE_ID.rsplit("-", 1)[0] if "-" in AFFILIATE_ID else AFFILIATE_ID
+    for suffix in ["989", "900"] + [str(n) for n in range(990, 1000)]:
+        aff = f"{base}-{suffix}"
+        q = {"api_id": API_ID, "affiliate_id": aff, "output": "json", "site": "FANZA", "service": "digital", "floor": "videoa", "hits": 1}
+        url = BASE + "ItemList?" + urllib.parse.urlencode(q)
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=30) as res:
+                data = json.loads(res.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            say(f"- 末尾{suffix}: HTTP {e.code}（{e.read().decode('utf-8', 'replace')[:160].replace(API_ID, '***').replace(base, '***')}）")
+            continue
+        except Exception as e:  # noqa: BLE001
+            say(f"- 末尾{suffix}: {type(e).__name__}")
+            continue
+        result = data.get("result") or {}
+        items = result.get("items") or []
+        aurl = (items[0].get("affiliateURL") or "") if items else ""
+        m = re.search(r"af_id=([^&]+)", aurl)
+        got = m.group(1).rsplit("-", 1)[-1] if m else "なし"
+        msg = str(result.get("message") or "")[:120].replace(base, "***")
+        say(f"- 末尾{suffix}: status={result.get('status')} 件数={len(items)} 応答の af_id の末尾={got}" + (f" message={msg}" if msg else ""))
+
+
 def main():
     if not API_ID:
         sys.exit("❌ API_ID が設定されていません")
+    if os.environ.get("PROBE_ONLY") == "24":
+        probe_affiliate_suffixes()
+        finish()
+        return
     if os.environ.get("PROBE_ONLY") == "23":
         probe_actress_history_run()
         finish()
