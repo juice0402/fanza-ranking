@@ -10,10 +10,12 @@ import { all, reviewRanking, reviews, today } from '../../lib/data.js';
 import { REVIEW_MIN, REVIEW_RANKING_MIN_ITEMS, REVIEW_RANKING_PATH, REVIEW_RECENT_DAYS, REVIEW_RECENT_MIN, recentTopRated } from '../../lib/reviews.js';
 import { RANKING_PATH } from '../../lib/popularity.js';
 import { listIndexable } from '../../lib/plan.js';
+import { isSchoolSetting } from '../../lib/gacha.js';
 import { SITE_NAME, SITE_URL, breadcrumbLd, filterAttrs, formatDateJp } from '../../lib/items.js';
 
 const list = reviewRanking;
-const recent = recentTopRated(all, today).filter((i) => !list.slice(0, 12).some((x) => x.cid === i.cid));
+// どちらも、学生を思わせる設定の作品は並べない（reviewRanking は lib/data.js で外している。2026-12-02）
+const recent = recentTopRated(all, today, { skip: isSchoolSetting }).filter((i) => !list.slice(0, 12).some((x) => x.cid === i.cid));
 const ym = `${+today.slice(0, 4)}年${+today.slice(5, 7)}月`;
 const trail = [
   { name: 'トップ', path: '/' },

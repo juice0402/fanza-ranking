@@ -30,6 +30,12 @@ check('大人どうしの言葉は数えない（幼なじみ・姉妹・母娘�
 check('学生を思わせる設定（2026-12-02）: タイトル（isMinorTitle）か、学生のジャンル（女子校生・制服・学園もの・女教師 など）', G.isSchoolSetting({ title: '女子校生の放課後', genres: [] })
   && G.isSchoolSetting({ title: '人妻の温泉旅行', genres: ['制服'] }) && G.isSchoolSetting({ title: 'x', genres: ['女教師'] }) && G.isSchoolSetting({ title: 'x', genres: ['体操着・ブルマ'] })
   && !G.isSchoolSetting({ title: '人妻の温泉旅行', genres: ['人妻・主婦', '女子大生', '美少女', 'ミニ系'] }) && !G.isSchoolSetting(null) && !G.isSchoolSetting({ title: 'x' }));
+const pySchool = pyList('SCHOOL_GENRES');
+check('学生を思わせる設定のジャンルの一覧が、claude_comments.py の SCHOOL_GENRES と同じ（読み物・まとめの道具も同じ決まりで外す）',
+  pySchool && JSON.stringify(pySchool) === JSON.stringify(G.SCHOOL_GENRES) && py.includes('def is_school_setting(item):'), JSON.stringify(pySchool));
+check('全角・半角の違い（体操着･ブルマ）もそろえて見る', G.isSchoolSetting({ title: 'x', genres: ['体操着･ブルマ'] }));
+check('frontWorks: 学生を思わせる設定の作品だけを除き、並びはそのまま', G.frontWorks([{ cid: '1', title: 'a', genres: [] }, { cid: '2', title: 'b', genres: ['制服'] }, { cid: '3', title: 'c', genres: ['OL'] }]).map((i) => i.cid).join() === '1,3'
+  && G.frontWorks(null).length === 0);
 
 check('スマホの窓の表紙は、表紙を幅200に縮めた版。サイト側の tinyImage・THUMB_MEDIA と同じ', B.THUMB_MEDIA === THUMB_MEDIA && ['https://pics.dmm.co.jp/digital/video/a/aps.jpg', 'https://pics.dmm.co.jp/digital/video/a/apl.jpg', 'https://example.net/aps.jpg', ''].every((u) => B.tinyImageUrl(u) === tinyImage(u)));
 check('窓の表紙が読めなければ、縮めた版 → ps → pl の順に戻し、それも読めなければ隠す', /if \(img\.src\.indexOf\(AWS_IMG\) === 0\) \{\s*img\.src = unresizedUrl\(img\.src\);/.test(source) && B.unresizedUrl(B.tinyImageUrl('https://pics.dmm.co.jp/digital/video/a/apl.jpg')) === 'https://pics.dmm.co.jp/digital/video/a/aps.jpg' && source.includes("img.src = img.src.replace(/ps\\.jpg$/, 'pl.jpg');") && source.includes("img.style.visibility = 'hidden';"));
@@ -41,12 +47,13 @@ const items = [
   it('e', { dateKey: '2026-10-09' }), // 予約（まだ発売前）は入れない
   it('f', { image_url: '' }), // 画像の無い作品は入れない
   it('g', { title: '女子校生の放課後' }), // 未成年を連想させるタイトルは入れない
+  it('s', { popAll: 1, genres: ['セーラー服'] }), // 学生を思わせる設定のジャンルの作品も入れない（人気1位でも。2026-12-02）
   it('h', { vr: true, actress: ['a', 'b', 'c', 'd'], comment: 'あ'.repeat(100) }),
   it('nopage'), // 作品ページの無い作品は入れない
 ];
 const paged = new Set(items.map((i) => i.cid).filter((c) => c !== 'nopage'));
 const pool = G.gachaPool(items, paged, '2026-10-05');
-check('コメント・作品ページ・画像のある発売済みの作品だけ・未成年を連想させるタイトルは入れない', pool.map((r) => r.c).sort().join() === 'a,b,c,h', pool.map((r) => r.c).join());
+check('コメント・作品ページ・画像のある発売済みの作品だけ・未成年を連想させるタイトル・学生を思わせる設定の作品は入れない', pool.map((r) => r.c).sort().join() === 'a,b,c,h', pool.map((r) => r.c).join());
 check('人気の高い順（全体と新着の順位の、上のほう）。順位の無い作品はあと', pool.map((r) => r.c).join() === 'b,c,a,h', pool.map((r) => r.c).join());
 const h = pool.find((r) => r.c === 'h');
 check('VRの印・出演者は3名まで・ひとことは短く', h.v === 1 && h.a === 'a、b、c ほか1名' && Array.from(h.x.replace(/[\u200b\u2060]/g, '')).length <= G.GACHA_COMMENT_MAX && !('v' in pool[0]));

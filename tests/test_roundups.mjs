@@ -148,5 +148,11 @@ const cv = R.roundupCovers({ picks: ['c2', 'c1', 'c3', 'zz', 'c4', 'c5', 'c6'].m
 check('表紙は記事の順に、画像があってVRでない作品を3本（「VR作品を隠す」でも並びがくずれない）', cv.map((i) => i.cid).join() === 'c1,c4,c5', cv.map((i) => i.cid).join());
 check('注目の作品が無ければ空', R.roundupCovers({ picks: [] }, cvItems).length === 0 && R.roundupCovers(undefined, cvItems).length === 0);
 
+console.log('\n■ 学生を思わせる設定の作品は前に出さない（2026-12-02。lib/gacha.js の isSchoolSetting）');
+{
+  const sCv = R.roundupCovers({ picks: ['c1', 'c4', 'c5', 'c6'].map((cid) => ({ cid, note: 'n' })) }, cvItems.map((i) => (i.cid === 'c4' ? { ...i, genres: ['体操着・ブルマ'] } : i)));
+  check('トップの右の欄の週のまとめの表紙（roundupCovers）に使わない（次の作品で埋める）', sCv.map((i) => i.cid).join() === 'c1,c5,c6', sCv.map((i) => i.cid).join());
+}
+
 console.log(`\n=== ${pass}/${pass + fail} 合格 ===`);
 process.exit(fail ? 1 : 0);

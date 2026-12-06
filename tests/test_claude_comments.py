@@ -421,6 +421,11 @@ minor_item = dict(templates[0], title="制服の美少女と", genres=["ハイ�
 check("title_block_reason: 未成年は minor・同意の無い場面の設定は theme・ふつうは空",
       cc_mod.title_block_reason(minor_item) == "minor" and cc_mod.title_block_reason(dict(minor_item, title="痴漢電車")) == "theme"
       and cc_mod.title_block_reason(dict(minor_item, title="職場の先輩とのドライブ")) == "")
+check("is_school_setting（2026-12-02）: 未成年を連想させるタイトルか、学生を思わせる設定のジャンル（制服・女教師・体操着・ブルマ など。全角・半角の違いもそろえる）",
+      cc_mod.is_school_setting(minor_item) and cc_mod.is_school_setting({"title": "人妻の温泉旅行", "genres": ["女教師"]})
+      and cc_mod.is_school_setting({"title": "x", "genres": ["体操着・ブルマ"]}) and cc_mod.is_school_setting({"title": "x", "genres": ["体操着･ブルマ"]})
+      and not cc_mod.is_school_setting({"title": "人妻の温泉旅行", "genres": ["人妻・主婦", "女子大生", "美少女", "ミニ系"]})
+      and not cc_mod.is_school_setting(None) and not cc_mod.is_school_setting({"title": "x"}))
 check("未成年を連想させる作品には、形式のジャンルだけを渡し、文字数の下限は80", cc_mod.genres_for_comment(minor_item, {"ハイビジョン", "OL", "コスプレ"}) == ["ハイビジョン"] and cc_mod.min_length_for(minor_item) == 80)
 check("その作品のコメントに場面のジャンル（コスプレ）が入っていれば断る", any("場面・関係のジャンル" in p for p in cc_mod.comment_problems("コスプレのジャンルに入る一本です。" + good_comment(minor_item, 0), dict(minor_item, comment="")))
       and cc_mod.comment_genres(minor_item) != [])

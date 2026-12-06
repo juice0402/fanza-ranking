@@ -45,5 +45,11 @@ console.log('\n■ 新しく始まったセールの配信（/sale/feed.xml。is
   check('時刻の形が違えば空', F.rssDateTime('2026-11-04') === '' && F.rssDateTime('2026-11-04 09:05') === 'Wed, 04 Nov 2026 09:05:00 +0900');
 }
 
+console.log('\n■ 学生を思わせる設定の作品は前に出さない（2026-12-02。lib/gacha.js の isSchoolSetting）');
+{
+  const sGot = F.newReleaseFeedItems(items.map((i) => (i.cid === 'b' ? { ...i, genres: ['制服'] } : i)), paged, '2026-10-06');
+  check('新作の配信（RSS）に入れない', sGot.map((x) => x.link.split('/').at(-2)).join() === 'a,c,e', sGot.map((x) => x.link).join());
+}
+
 console.log(`\n=== ${pass}/${pass + fail} 合格 ===`);
 process.exit(fail ? 1 : 0);

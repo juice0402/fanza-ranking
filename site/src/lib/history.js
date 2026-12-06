@@ -22,7 +22,8 @@ const FANZA_URL = /^https:\/\/([a-z0-9-]+\.)*(dmm\.co\.jp|dmm\.com|fanza\.co\.jp
 /**
  * 人気順・評価順の上位（actress_history.json の popular・rated。FANZA全体から。2026-10-27）→ 作品の形のリスト（並びの順）。
  * このサイトに載っている作品は、そのまま（作品ページへ）。ほかは保存した形から作る（作品ページが無いので、FANZAへ直接）。
- * レビュー（★）は保存した rv を使う（このサイトの作品で評価があれば、そちら）。skip: 出さない作品（未成年を連想させるタイトル）
+ * レビュー（★）は保存した rv を使う（このサイトの作品で評価があれば、そちら）。skip(タイトル, このサイトの作品 | null): 出さない作品
+ * （未成年を連想させるタイトル・学生を思わせる設定の作品。このサイトの作品は2つめに作品が渡るので、ジャンルでも見られる。2026-12-02）
  */
 export function topWorks(list, byCid = new Map(), skip = () => false) {
   const out = [];
@@ -33,11 +34,11 @@ export function topWorks(list, byCid = new Map(), skip = () => false) {
     const own = byCid.get(r.c);
     if (own) {
       seen.add(r.c);
-      if (!skip(own.title)) out.push(own.review || !rv ? own : { ...own, review: rv });
+      if (!skip(own.title, own)) out.push(own.review || !rv ? own : { ...own, review: rv });
       continue;
     }
     const title = String(r.t ?? '').trim();
-    if (!title || skip(title) || !FANZA_URL.test(String(r.u ?? '')) || !FANZA_URL.test(String(r.i ?? '')) || !DAY.test(String(r.d ?? ''))) continue;
+    if (!title || skip(title, null) || !FANZA_URL.test(String(r.u ?? '')) || !FANZA_URL.test(String(r.i ?? '')) || !DAY.test(String(r.d ?? ''))) continue;
     seen.add(r.c);
     out.push({
       cid: r.c,

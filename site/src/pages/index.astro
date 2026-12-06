@@ -19,7 +19,7 @@ import { itemHref } from '../lib/plan.js';
 import { RANKING_PATH } from '../lib/popularity.js';
 import { SALE_PATH, endIso, saleGroups } from '../lib/sale.js';
 import { TOP_SHOWN, birthdaySoon, buildTopics, hotActresses, hotGenres, topEntries, weekDebuts } from '../lib/topics.js';
-import { gachaPool } from '../lib/gacha.js';
+import { frontWorks, gachaPool } from '../lib/gacha.js';
 import PickCorner from '../components/PickCorner.astro';
 import GachaCorner from '../components/GachaCorner.astro';
 import SideWeekly from '../components/SideWeekly.astro';
@@ -42,13 +42,17 @@ import {
   MAKER_INDEX_PATH,
 } from '../lib/items.js';
 
-const releasedGroups = groupByDate(released.slice(0, HOME_RELEASED_LIMIT), countByDate(released));
-const upcomingGroups = groupByDate(upcoming.slice(0, HOME_UPCOMING_LIMIT), countByDate(upcoming));
-const upcomingShown = Math.min(upcoming.length, HOME_UPCOMING_LIMIT); // 「予約受付中 N本」は、下に並ぶ数と同じにする
+// トップの発売中・予約受付中の棚には、学生を思わせる設定の作品を並べない（こちらから前に出す所のため。2026-12-02。lib/gacha.js の isSchoolSetting）。
+// 発売中の日ごとの本数（全○本）と「全○本」は、過去の作品の一覧（そちらには全部の作品が載る）と同じ、全部の作品の数
+const releasedFront = frontWorks(released);
+const upcomingFront = frontWorks(upcoming);
+const releasedGroups = groupByDate(releasedFront.slice(0, HOME_RELEASED_LIMIT), countByDate(released));
+const upcomingGroups = groupByDate(upcomingFront.slice(0, HOME_UPCOMING_LIMIT), countByDate(upcomingFront));
+const upcomingShown = Math.min(upcomingFront.length, HOME_UPCOMING_LIMIT); // 「予約受付中 N本」は、下に並ぶ数と同じにする
 // 予約受付中は、発売日が近い HOME_UPCOMING_SHOWN 本だけを先に見せ、残りは「もっと見る」で出す（運営者の「下のほうが重い」。2026-10-07）。
 // 残りもHTMLには入れておく（予約の一覧ページは無いため。検索エンジンと、JavaScript が使えない人には全部見える）
 const upcomingFold = upcomingShown > HOME_UPCOMING_SHOWN ? HOME_UPCOMING_SHOWN : 0;
-const hasMore = released.length > HOME_RELEASED_LIMIT;
+const hasMore = released.length > releasedGroups.reduce((n, g) => n + g.items.length, 0);
 const latestRoundup = roundups[0]; // いちばん新しい週のまとめ（無ければ undefined）
 const day = dateParts(today);
 
@@ -94,7 +98,8 @@ const hasCorner = debuts.length > 0 || birthdays.length > 0;
 const hasGacha = gacha.length >= 3 && released.length > 0;
 
 // セール中の特集（FANZAのキャンペーンごとのカード。終わりが近い順。終わった時刻をすぎたものは、ブラウザで隠して次を繰り上げる /sale.js）
-const saleCamps = saleGroups(saleWorks, sale, today, 0, { genres: contentGenres });
+// カードの表紙には、学生を思わせる設定の作品を使わない（front。本数は全部から。2026-12-02）
+const saleCamps = saleGroups(saleWorks, sale, today, 0, { genres: contentGenres, front: true });
 const saleTotal = saleCamps.reduce((n, g) => n + g.total, 0);
 const saleDay = sale.date ? dateParts(sale.date) : null;
 import { assetUrl, inlineScript } from '../lib/assets.js';
@@ -119,7 +124,7 @@ const GACHA_MOVE_JS = moveJs('gacha', 'gacha-home', true);
   tenYenBar={false}
   recent
   title={`${SITE_NAME}｜きょうのセール・10円セールと新作・予約を毎日更新`}
-  description={homeDescription({ today, released, upcomingShown, upcomingLast: upcoming.slice(0, HOME_UPCOMING_LIMIT).at(-1)?.dateKey ?? '', top1: top[0] ?? null, topIsNew, saleCount: saleCamps.length })}
+  description={homeDescription({ today, released: releasedFront, upcomingShown, upcomingLast: upcomingFront.slice(0, HOME_UPCOMING_LIMIT).at(-1)?.dateKey ?? '', top1: top[0] ?? null, topIsNew, saleCount: saleCamps.length })}
   path="/"
   jsonLd={[websiteLd()]}
 >

@@ -22,7 +22,7 @@ import { TEN_YEN_ALWAYS, TEN_YEN_KEYS, TEN_YEN_PATH, normalizeTenYen, tenYenInde
 import { FLOOR_REVIEW_MIN, REVIEW_RANKING_MIN_ITEMS, normalizeReviews, topRated } from './reviews.js';
 import { normalizeReadings } from './kana.js';
 import { nenkanGroups, normalizeHistory, normalizeStories } from './history.js';
-import { isMinorTitle } from './gacha.js';
+import { isSchoolSetting } from './gacha.js';
 import { buildYomimonoPages, normalizeYomimono } from './yomimono.js';
 import { FLOOR_KEYS, FLOOR_PERIODS, FLOORS, floorCollections, floorEntityRanking, floorFileCount, floorGachaPool, floorMakers, floorPeriodRanking, floorSaleItems, floorSalePages, floorSalePath, floorSearchIndex, normalizeFloor, normalizeFloorGenreTops, normalizeFloorSale, normalizeFloorRankHistory, normalizeFloorSaleHistory } from './floors.js';
 
@@ -71,8 +71,9 @@ export const catalog = normalizeItems(catalogRaw)
 export const all = [...curated, ...catalog];
 export const { released, upcoming } = splitByRelease(curated, today);
 export const allReleased = splitByRelease(all, today).released;
-// 高評価ランキング（FANZAのレビューが10件以上の発売済みの作品を、ならした評価の高い順に100本。/ranking/review/。lib/reviews.js）
-export const reviewRanking = topRated(all, today);
+// 高評価ランキング（FANZAのレビューが10件以上の発売済みの作品を、ならした評価の高い順に100本。/ranking/review/。lib/reviews.js）。
+// ランキングなので、学生を思わせる設定の作品は入れない（2026-12-02。lib/gacha.js の isSchoolSetting）
+export const reviewRanking = topRated(all, today, { skip: isSchoolSetting });
 // 順位は、ランキングのページがあるとき（REVIEW_RANKING_MIN_ITEMS 本以上）だけ（作品ページの「高評価ランキング○位」のリンク先が無くならないように）
 export const reviewRankOf = new Map(reviewRanking.length >= REVIEW_RANKING_MIN_ITEMS ? reviewRanking.map((i, n) => [i.cid, n + 1]) : []);
 
@@ -80,8 +81,9 @@ export const reviewRankOf = new Map(reviewRanking.length >= REVIEW_RANKING_MIN_I
 export const profiles = normalizeProfiles(optionalData('actresses'), today);
 export const profilesByName = profileByName(profiles);
 // 女優の歩み（年表。scripts/actress_history.py が毎日少しずつ集める）と、Claude が書いた紹介文（scripts/claude_history.py）。名前で引く。まだ無い人もいる（2026-10-27）
-// 人気作ベスト・評価の高い作品（FANZA全体）は、このサイトの作品ならそのまま。未成年を連想させるタイトルは入れない
-export const historyByName = normalizeHistory(optionalData('actress_history'), new Map(all.map((i) => [i.cid, i])), isMinorTitle);
+// 人気作ベスト・評価の高い作品（FANZA全体）は、このサイトの作品ならそのまま。未成年を連想させるタイトル・学生を思わせる設定の作品
+// （このサイトの作品はジャンルでも見る。2026-12-02）は入れない
+export const historyByName = normalizeHistory(optionalData('actress_history'), new Map(all.map((i) => [i.cid, i])), (title, own) => isSchoolSetting(own ?? { title }));
 export const storiesByName = normalizeStories(optionalData('actress_stories'));
 export const profilesCoverage = profileCoverage(profiles);
 // 女優検索の名簿（FANZA公式の出演者検索の一覧。体型・身長・生年月日が載っている人）。まだ無ければ空
@@ -220,7 +222,7 @@ export const floorSearchIndexes = Object.fromEntries(FLOOR_KEYS.map((k) => [k, f
 /** ページのある売り場（作品が1本以上） */
 export const activeFloors = FLOOR_KEYS.filter((k) => floors[k].items.length > 0);
 /** 売り場ごとの高評価ランキング（レビュー FLOOR_REVIEW_MIN 件以上。/<売り場>/ranking/review/。2026-10-10） */
-export const floorReviewRankings = Object.fromEntries(FLOOR_KEYS.map((k) => [k, topRated(floors[k].items, today, { min: FLOOR_REVIEW_MIN })]));
+export const floorReviewRankings = Object.fromEntries(FLOOR_KEYS.map((k) => [k, topRated(floors[k].items, today, { min: FLOOR_REVIEW_MIN, skip: isSchoolSetting })]));
 export const floorReviewRankOf = Object.fromEntries(FLOOR_KEYS.map((k) => [k, new Map(floorReviewRankings[k].length >= REVIEW_RANKING_MIN_ITEMS ? floorReviewRankings[k].map((i, n) => [i.cid, n + 1]) : [])]));
 
 // 10円セール（動画・同人・ゲーム・アニメ・素人・成人映画・コミック・写真集。scripts/ten_yen.py が毎日と、開催中は1日に数回確かめる。2026-10-09 から。まだ無ければ空。lib/ten-yen.js）
@@ -284,13 +286,13 @@ export const agencyOfName = (name) => agencies.byName.get(name) ?? null;
 export const events = normalizeEvents(optionalData('events'));
 export const upcomingEventList = upcomingEvents(events, today);
 export const eventsOfName = eventsByName(upcomingEventList);
-// その人の、このサイトのいちばん新しい発売済みの作品の表紙（VRでない作品。顔写真が無い人の、きょうの話題のイベントの画像に使う）
-export const coverOfName = (name) => actressByName.get(name)?.items.find((i) => !i.vr && i.image_url && i.dateKey <= today)?.image_url ?? '';
+// その人の、このサイトのいちばん新しい発売済みの作品の表紙（VRでない作品。顔写真が無い人の、きょうの話題のイベントの画像に使う。学生を思わせる設定の作品は使わない）
+export const coverOfName = (name) => actressByName.get(name)?.items.find((i) => !i.vr && i.image_url && i.dateKey <= today && !isSchoolSetting(i))?.image_url ?? '';
 export const actressSearchIndex = withAgencies(buildActressSearchIndex(profiles, all, actressByName, today, directory, historyByName), agencies);
 export const actressIndexCoverage = indexCoverage(actressSearchIndex);
 
-// 売れ筋ランキング（FANZAの人気順の上位3本）。無い・古いときは null（画面に出さない）
-export const ranking = rankingForDisplay(optionalData('ranking'), today, new Set(all.filter((i) => i.vr).map((i) => i.cid)));
+// 売れ筋ランキング（FANZAの人気順の上位3本）。無い・古いときは null（画面に出さない）。学生を思わせる設定の作品は入れない（このサイトにある作品はジャンルでも見る。2026-12-02）
+export const ranking = rankingForDisplay(optionalData('ranking'), today, new Set(all.filter((i) => i.vr).map((i) => i.cid)), (r) => isSchoolSetting(itemOfCid.get(r.cid) ?? r));
 
 // 名前の読みがな（出演者はFANZAのプロフィール・名簿、メーカー・ジャンルは readings.json。作品検索で、ひらがなで打っても見つかるように）
 export const actressReading = (name) => profilesByName.get(name)?.ruby || directoryByName.get(name)?.ruby || '';

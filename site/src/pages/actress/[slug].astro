@@ -16,7 +16,7 @@ import CastFaces from '../../components/CastFaces.astro';
 import { bodyNeighborsOf, bodyNote, bodySearchHref, nextActressNote, nextActressesOf } from '../../lib/stay.js';
 import { ratedShelf } from '../../lib/reviews.js';
 import { assetUrl, inlineScript } from '../../lib/assets.js';
-import { isMinorTitle } from '../../lib/gacha.js';
+import { isMinorTitle, isSchoolSetting } from '../../lib/gacha.js';
 import { actressByName, actressLinks, actressPageGroups, bodyNear, bodyProfileOf, actressReading, agencyOfName, events, eventsOfName, historyByName, makerByName, profilesByName, sale, storiesByName, today, seriesById } from '../../lib/data.js';
 import { readingLine } from '../../lib/kana.js';
 import { entryChips } from '../../lib/insights.js';
@@ -83,12 +83,12 @@ const eventsDay = events.updated ? `${Number(events.updated.slice(5, 7))}月${Nu
 // 次の新作（予約受付中。発売日が近い順に3本）と、いまセール中の作品（人気の高い順に6本）（運営者の希望「SEOを上位に」→ ②女優のページを強く。2026-10-06）
 const NEXT_SHOWN = 3;
 const SALE_SHOWN = 6;
-// 次の新作・セール中の作品は、こちらから案内する欄なので、未成年を連想させるタイトルの作品は入れない（下の「作品」の一覧には出る。2026-10-06）
-const upcomingWorks = group.items.filter((i) => i.dateKey > today && !isMinorTitle(i.title)).sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.cid.localeCompare(b.cid));
+// 次の新作・セール中の作品は、こちらから案内する欄なので、未成年を連想させるタイトル・学生を思わせる設定の作品は入れない（下の「作品」の一覧には出る。2026-10-06・2026-12-02）
+const upcomingWorks = group.items.filter((i) => i.dateKey > today && !isSchoolSetting(i)).sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.cid.localeCompare(b.cid));
 // セールのデータに出演者が入っていれば、このサイトに無いセール中の作品も入れる（作品ページが無いので FANZA へ。2026-10-27）
 const groupCids = new Set(group.items.map((i) => i.cid));
 const saleExtras = sale.extras.filter((i) => !groupCids.has(i.cid) && i.actress.includes(group.name));
-const saleWorks = onSaleItems([...group.items, ...saleExtras], sale, today).filter((i) => !isMinorTitle(i.title));
+const saleWorks = onSaleItems([...group.items, ...saleExtras], sale, today).filter((i) => !isSchoolSetting(i));
 const saleMaxOff = Math.max(0, ...saleWorks.map((i) => offPercent(i.sale.price, i.sale.listPrice) ?? 0)) || null;
 const md = (d) => `${Number(d.slice(5, 7))}月${Number(d.slice(8, 10))}日`;
 // 最後に変わった日（sitemap の lastmod と同じ）。画面の「○月○日更新」と、構造化データの dateModified に使う
@@ -123,7 +123,7 @@ const seriesChips = entryChips(group.items, seriesById, 'series');
 // どちらかの欄に置くものが無いページは、今の1列のまま（site.css の .page-cols）
 const hasSpec = group.items.length > 0 || Boolean(agency) || facts.length > 0;
 const hasMain = upcomingWorks.length > 0 || saleWorks.length > 0 || Boolean(history) || popularTop.length > 0 || ratedTop.length > 0
-  || ratedShelf(group.items, today, { skip: (i) => isMinorTitle(i.title) }).length > 0;
+  || ratedShelf(group.items, today, { skip: isSchoolSetting }).length > 0;
 const twoCols = (hasSpec || myEvents.length > 0 || seriesChips.length > 0) && hasMain;
 const trail = [
   { name: 'トップ', path: '/' },
