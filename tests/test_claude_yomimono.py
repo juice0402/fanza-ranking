@@ -454,6 +454,18 @@ check("書いたはじめのテーマは builtin から外す", "ai-remaster" no
 check("確かめた日から90日をすぎた記事は、書き直す記事に出る（古い順）", [x["slug"] for x in t2["rewrite"]] == ["jukujo"] and t2["rewrite"][0]["days"] == 119
       and t2["rewrite"][0]["checked"] == "2026-07-01", t2["rewrite"])
 
+gone_yomi = json.loads(yomi_text())  # 厳選の1本が、このサイトのデータから消えた（FANZA で売られなくなった作品）
+gone_yomi["articles"]["ai-remaster"]["picks"][1]["cid"] = "kieta00001"
+write_json(YOMI, gone_yomi)
+t3 = themes()
+check("厳選が欠けた記事は、themes のいちばん先頭（missing）に、記事と欠けた cid で出る",
+      list(t3)[1] == "missing" and t3["missing"] == [{"slug": "ai-remaster", "title": gone_yomi["articles"]["ai-remaster"]["title"], "missing": ["kieta00001"]}]
+      and t3["message"].startswith("missing"), t3.get("missing"))
+o3, _ = listing("--slug", "ai-remaster")
+check("list でも、その記事の欠けた厳選（missing_picks）が出る", o3 and o3.get("missing_picks") == ["kieta00001"], (o3 or {}).get("missing_picks"))
+check("欠けていない記事には missing_picks が無い", "missing_picks" not in (listing("--slug", "jukujo")[0] or {"missing_picks": 1}))
+check("欠けた記事が無いときは missing は空", t2["missing"] == [], t2.get("missing"))
+
 print("\n■ 保存データが壊れているとき")
 fresh()
 open(YOMI, "w", encoding="utf-8").write('{"articles": []}')
