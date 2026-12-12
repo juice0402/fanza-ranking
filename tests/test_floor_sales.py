@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import floor_sales as S  # noqa: E402
 import floor_data as F  # noqa: E402
 import floor_history as H  # noqa: E402
+G_ = S.G
 
 S.G.DMM_INTERVAL_SEC = 0
 passed = failed = 0
@@ -66,7 +67,9 @@ class FakeAPI:
         off = int(params["offset"])
         if off in self.fail_at:
             raise RuntimeError("テストの失敗")
-        return {"items": self.rows[off - 1: off - 1 + params["hits"]]}
+        # 発売日の区切り（gte_date・lte_date）で絞る（APIと同じ。"YYYY-MM-DDTHH:MM:SS"）
+        rows = [r for r in self.rows if params.get("gte_date", "").replace("T", " ") <= r["date"] <= params.get("lte_date", "9999").replace("T", " ")]
+        return {"items": rows[off - 1: off - 1 + params["hits"]]}
 
 
 def load_text(text):
@@ -80,7 +83,7 @@ def load_text(text):
 LAST = {}
 
 
-def run(rows, site=(), keys=("amateur",), fail_at=(), old=None, calls=None, now=NOW, quick=None, site_titles=()):
+def run(rows, site=(), keys=("amateur",), fail_at=(), old=None, calls=None, now=NOW, windows=None):
     """テスト用のファイルに集める → (保存したか, 要約, ファイルの中身, 文字)。APIを呼んだ回数は LAST["calls"]"""
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "floor_sale.json")
@@ -88,20 +91,16 @@ def run(rows, site=(), keys=("amateur",), fail_at=(), old=None, calls=None, now=
         if old is not None:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(old)
-        saved_site, saved_titles, saved_quick = S.site_cids, S.site_campaign_titles, S.QUICK_CALLS
+        saved_site = S.site_cids
         S.site_cids = lambda key: set(site)
-        S.site_campaign_titles = lambda key: set(site_titles)
-        if quick:
-            S.QUICK_CALLS = quick
-        before = F.FLOORS["amateur"]["campaign_calls"]
-        if calls:
-            F.FLOORS["amateur"]["campaign_calls"] = calls
+        before = F.FLOORS["amateur"]["campaign_windows"]
+        F.FLOORS["amateur"]["campaign_windows"] = windows or ((), calls or 50)  # ふだんのテストは区切りなし（全部を1つ）
         api = FakeAPI(rows, fail_at)
         try:
             saved, lines = S.update(now, list(keys), api, path)
         finally:
-            S.site_cids, S.site_campaign_titles, S.QUICK_CALLS = saved_site, saved_titles, saved_quick
-            F.FLOORS["amateur"]["campaign_calls"] = before
+            S.site_cids = saved_site
+            F.FLOORS["amateur"]["campaign_windows"] = before
         LAST["calls"] = len(api.calls)
         text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
         hist = open(os.environ["FLOOR_SALE_HISTORY_PATH"], encoding="utf-8").read() if os.path.exists(os.environ["FLOOR_SALE_HISTORY_PATH"]) else ""
@@ -121,12 +120,15 @@ check("キャンペーンのページに並べる本数（FLOOR_SALE_PAGE_LIST�
       f"FLOOR_SALE_PAGE_LIST = {S.EXTRA_PER_CAMPAIGN};" in floors_js)
 js_camp = re.findall(r"(\w+): \{ key: '\w+'[^\n]*campaigns: true", floors_js)
 check("lib/floors.js の FLOORS の campaigns と、同じ売り場", sorted(js_camp) == sorted(S.KEYS), js_camp)
-check("はじめに読む回数: 素人は上位5千本（APIの offset の上限。2026-12-12 issue #322。前は1万本）・アニメと成人映画（全部で4千・6千本ほど）は上位1千本", S.quick_calls("amateur") == 50 and S.quick_calls("anime") == 10 and S.quick_calls("cinema") == 10)
+_win_calls = {k: sum(n for _, n in G_.release_windows(NOW, *F.FLOORS[k]["campaign_windows"])) for k in S.KEYS}
+check("発売日の区切りで読む回数（issue #323）: 素人は61回（月ごと12・1年ごと4・それより前）・アニメと成人映画は2つの区切りで100回まで（全部で4千・6千本ほどなので、ふだんは60回ほどで終わる）",
+      _win_calls == {"anime": 100, "amateur": 61, "cinema": 100} and len(G_.release_windows(NOW, *F.FLOORS["amateur"]["campaign_windows"])) == 17, _win_calls)
 
-with contextlib.redirect_stdout(io.StringIO()):
-    _cap = run([raw(n, HOIHOI) for n in range(1, 9001)], calls=500, quick=500)
-check("APIの offset の上限（5,000）まで読んだら、そこでやめる（多く頼んでも50回まで・最後まで読めた扱いで保存する。issue #322）",
-      LAST["calls"] == 50 and _cap[0] and _cap[2]["amateur"]["campaigns"], (LAST["calls"], _cap[1]))
+_cap_out = io.StringIO()
+with contextlib.redirect_stdout(_cap_out):
+    _cap = run([raw(n, HOIHOI) for n in range(1, 9001)], calls=500)
+check("1つの区切りは、APIの offset の上限（5,000）まで読んだら、そこでやめる（多く頼んでも50回まで・保存する）・区切りを細かくするように知らせる",
+      LAST["calls"] == 50 and _cap[0] and _cap[2]["amateur"]["campaigns"] and "campaign_windows を細かく" in _cap_out.getvalue(), (LAST["calls"], _cap[1]))
 
 print("■ キャンペーンごとの本数と、このサイトに無い作品")
 rows = [raw(n, HOIHOI if n % 2 else (DAILY if n % 5 == 0 else None)) for n in range(1, 251)]
@@ -148,9 +150,9 @@ check("このサイトに無い作品だけ・キャンペーンごとに60本�
       and sum(1 for r in ex if r["campaign"]["title"] == HOIHOI["title"]) == S.EXTRA_PER_CAMPAIGN
       and sum(1 for r in ex if r["campaign"]["title"] == "作った日替わりセール") == 25, len(ex))
 first = next(r for r in ex if r["cid"] == "amt00003" or r["cid"] == "amt00011")
-check("作品の形（品番・タイトル・URL・表紙・発売日・メーカー・出演者・ジャンル・価格・定価・キャンペーン・人気の順位）",
+check("作品の形（品番・タイトル・URL・表紙・発売日・メーカー・出演者・ジャンル・価格・定価・キャンペーン・人気の順位＝区切って読むので「まだ分からない」の50000）",
       set(first) == {"cid", "title", "url", "image_url", "date", "maker", "maker_id", "actress", "genres", "price", "list_price", "campaign", "rank"}
-      and first["price"] == 343 and first["list_price"] == 490 and first["rank"] == int(first["cid"][3:]) and first["campaign"]["begin"] in ("2026-10-07", "2026-10-12")
+      and first["price"] == 343 and first["list_price"] == 490 and first["rank"] == G_.UNKNOWN_RANK and first["campaign"]["begin"] in ("2026-10-07", "2026-10-12")
       and first["image_url"].startswith("https://pics.dmm.co.jp/"), first)
 check("1作品1行（差分が読みやすい）", all(line.startswith("{\"cid\"") for line in text.split("\n") if "\"cid\"" in line) and text.count("\n{\"cid\"") == len(ex))
 check("読んで書き直しても1文字も変わらない", S.dump(load_text(text)) == text)
@@ -187,38 +189,25 @@ with tempfile.TemporaryDirectory() as tmp:
 check("名前・終わりの形が違うキャンペーン、品番・URLの形が違う作品は捨てる",
       len(got["amateur"]["campaigns"]) == len(am["campaigns"]) and len(got["amateur"]["extra"]) == len(ex), (len(got["amateur"]["campaigns"]), len(got["amateur"]["extra"])))
 
-print("■ はじめは上位1万本だけ（セールの顔ぶれが前と同じなら、そこでやめる。運営者の「先に終わったかどうかを見れば」。2026-10-12）")
-# 上位100本（テストでは1回分）にキャンペーンの作品があり、その下にもある売り場（300本。最後まで読むと4回＝4回目が空）
-deep = [raw(n, HOIHOI if n % 3 == 0 else None) for n in range(1, 301)]
-saved_a, lines_a, data_a, text_a, _ = run(deep, quick=1)
-check("前のデータが無い日は、最後まで読む（5万本まで読んだ日を full に）", LAST["calls"] == 4 and data_a["amateur"]["full"] == "2026-10-12"
-      and data_a["amateur"]["campaigns"][0]["n"] == 100, (LAST["calls"], data_a["amateur"]["campaigns"]))
-NEXT = datetime(2026, 10, 13, 0, 35, tzinfo=S.G.JST)
-saved_b, lines_b, data_b, text_b, hist_b = run(deep, quick=1, old=text_a, now=NEXT)
-check("次の日、顔ぶれが同じなら、上位1万本だけ（1回）でやめる・本数は前に5万本まで数えたまま・full の日も前のまま",
-      LAST["calls"] == 1 and data_b["amateur"]["campaigns"][0]["n"] == 100 and data_b["amateur"]["full"] == "2026-10-12" and data_b["amateur"]["date"] == "2026-10-13"
-      and any("顔ぶれが前と同じ" in l for l in lines_b), (LAST["calls"], lines_b))
-check("このサイトに無い作品は、上位1万本で見かけたもの（新しい順位）を先に、足りない分は前のデータから（60本まで）",
-      len(data_b["amateur"]["extra"]) == 60 and [r["cid"] for r in data_b["amateur"]["extra"]] == [r["cid"] for r in data_a["amateur"]["extra"]][:60]
-      and '"count":100' in hist_b, len(data_b["amateur"]["extra"]))
-check("顔ぶれが同じでも、このサイトに入った作品は外す", all(r["cid"] != "amt00003" for r in run(deep, quick=1, old=text_a, now=NEXT, site={"amt00003"})[2]["amateur"]["extra"]))
-_, lines_c, data_c, _, _ = run(deep, quick=1, old=text_a, now=datetime(2026, 10, 15, 0, 35, tzinfo=S.G.JST))
-check("前に最後まで読んでから3日たったら、最後まで読む", LAST["calls"] == 4 and data_c["amateur"]["full"] == "2026-10-15" and any("3日" in l for l in lines_c), lines_c)
-fresh_rows = list(deep)
-fresh_rows[1] = raw(2, LATER)
-_, lines_d, data_d, _, _ = run(fresh_rows, quick=1, old=text_a, now=datetime(2026, 10, 13, 0, 35, tzinfo=S.G.JST).replace(day=13))
-check("上位1万本に新しいセールがあれば、最後まで読む", LAST["calls"] == 4 and any("新しいセール" in l for l in lines_d) and len(data_d["amateur"]["campaigns"]) == 2, lines_d)
-ended_old = text_a.replace("2026-10-13 23:59", "2026-10-12 23:59")
-_, lines_e, _, _, _ = run(deep, quick=1, old=ended_old, now=NEXT)
-check("前のセールのどれかが終わっていたら、最後まで読む", LAST["calls"] == 4 and any("終わったセール" in l for l in lines_e), lines_e)
-gone_rows = [raw(n, HOIHOI if n % 3 == 0 and n > 100 else None) for n in range(1, 301)]
-_, lines_f, _, _, _ = run(gone_rows, quick=1, old=text_a, now=NEXT)
-check("前は上位1万本に作品があったセールを、上位1万本で見かけなかったら、最後まで読む", LAST["calls"] == 4 and any("見かけなくなった" in l for l in lines_f), lines_f)
-deep_only_old = text_a
-_, lines_g, _, _, _ = run(gone_rows, quick=1, old=run(gone_rows, quick=1)[3], now=NEXT)
-check("もともと上位1万本より下にしか作品の無いセールは、上位1万本で見かけなくても、そのまま（最後まで読まない）", LAST["calls"] == 1, lines_g)
-_, lines_h, _, _, _ = run(gone_rows, quick=1, old=run(gone_rows, quick=1)[3], now=NEXT, site_titles={HOIHOI["title"]})
-check("このサイトの作品に付いているセールを、上位1万本で見かけなかったら、最後まで読む", LAST["calls"] == 4, lines_h)
+print("■ 発売日の期間で区切って読む（APIの offset の上限5,000は、1つの検索の条件ごと。issue #323）")
+# 9月に発売の作品（150本）と、去年に発売の作品（150本）。区切りは「今月と先月（2か月）を100本まで」と「それより前を100本まで」
+split_rows = [raw(n, HOIHOI if n % 2 else None, date="2026-09-20 10:00:00") for n in range(1, 151)] + \
+             [raw(n, HOIHOI if n % 2 else None, date="2025-05-01 10:00:00") for n in range(151, 301)]
+_sp = run(split_rows, windows=(((2, 1),), 1))
+check("区切りごとに、上から決めた回数だけ読む（2つの区切りで2回）・本数は区切りで見かけたものを数える（どちらも50本）",
+      LAST["calls"] == 2 and _sp[2]["amateur"]["campaigns"][0]["n"] == 100, (LAST["calls"], _sp[2]["amateur"]["campaigns"]))
+_sp_ex = _sp[2]["amateur"]["extra"]
+check("このサイトに無い作品は、区切りの中の順位の高い順（同じなら新しい区切り）に60本まで・全体の順位は「まだ分からない」（50000）",
+      len(_sp_ex) == 60 and all(r["rank"] == G_.UNKNOWN_RANK for r in _sp_ex)
+      and {r["cid"] for r in _sp_ex} == {f"amt{n:05d}" for n in list(range(1, 61, 2)) + list(range(151, 211, 2))}, sorted(r["cid"] for r in _sp_ex)[:6])
+_w = G_.release_windows(datetime(2026, 1, 15, 0, 35, tzinfo=S.G.JST), ((1, 3), (2, 2), (12, 5)), 4)
+check("区切りの作り方: 今月の1日から過去へ（年をまたぐ）・いちばん新しい区切りの終わりは今日の23:59:59・最後はそれより前の全部",
+      _w == [({"gte_date": "2026-01-01T00:00:00", "lte_date": "2026-01-15T23:59:59"}, 3), ({"gte_date": "2025-11-01T00:00:00", "lte_date": "2025-12-31T23:59:59"}, 2),
+             ({"gte_date": "2024-11-01T00:00:00", "lte_date": "2025-10-31T23:59:59"}, 5), ({"lte_date": "2024-10-31T23:59:59"}, 4)], _w)
+with contextlib.redirect_stdout(io.StringIO()):
+    _, lines_f, data_f, _, _ = run(split_rows, windows=(((2, 1),), 1), fail_at={1})
+check("区切りのどれかで読めなかったら、その売り場は前のデータのまま（前が無ければ入れない）",
+      "amateur" not in data_f and "最後まで読めなかった" in "".join(lines_f), lines_f)
 
 print(f"\n{passed} 件成功 / {failed} 件失敗")
 sys.exit(1 if failed else 0)

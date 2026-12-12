@@ -103,7 +103,7 @@ jobs:
           AFFILIATE_ID: ${{ secrets.AFFILIATE_ID }}
         run: python scripts/doujin_game.py --update
 
-      # 素人・アニメ・成人映画のキャンペーンごとの本数と対象作品（scripts/floor_sales.py。2026-10-12。素人は5万本を読むので20分ほど）
+      # 素人・アニメ・成人映画のキャンペーンごとの本数と対象作品（scripts/floor_sales.py。2026-10-12。発売日の区切りごとに読む。issue #323）
       - name: Refresh floor campaigns
         continue-on-error: true
         timeout-minutes: 35

@@ -1712,27 +1712,30 @@ with tempfile.TemporaryDirectory() as tmp_r:
     rby = {r["c"]: rs["campaigns"][r["k"]]["title"] for r in rs["items"]}
     check("10時すぎに読み直すと、10時に始まったセールが入り、9:59に終わったセールは外れる（時刻まで見る）・読み直さなかった作品は、まだ期間中のセールを残す・このサイトに無い作品は入れない",
           saved_r and rs["date"] == day(1) and rby == {"cat00003": "10時からのセール30％OFF", "cat00007": "日替わりセール★"}, (rby, lines_r))
-    check("人気順の上位1,000本と、新着の人気順の上位500本を読み直す（人気順・100本ずつ・発売済みだけ）",
-          [c["offset"] for c in r_calls if "gte_date" not in c] == [1] and any("gte_date" in c for c in r_calls) and all(c["sort"] == "rank" and c["hits"] == 100 and c.get("lte_date") for c in r_calls)
-          and m_s.SALE_REFRESH_TOP_CALLS == 50 and m_s.SALE_REFRESH_NEW_CALLS == 5, r_calls[:2])
-    # 人気順の上位を、APIの offset の上限（5000）まで読み直す（2026-12-12 issue #322。前は5万本）。100本ずつ返す一覧でも、offset は 4901 まで
+    check("発売日の区切りごとの人気順と、新着の人気順の上位500本を読み直す（人気順・100本ずつ・発売済みだけ。区切りに作品が無ければ1回で次へ）",
+          [c["offset"] for c in r_calls if "gte_date" not in c] == [1] and sum(1 for c in r_calls if "gte_date" in c) == len(m_s.SALE_WINDOW_SPANS) + 1
+          and all(c["sort"] == "rank" and c["hits"] == 100 and c.get("lte_date") for c in r_calls) and m_s.SALE_REFRESH_NEW_CALLS == 5, r_calls[:2])
+    # どの区切りも決めた回数まで読む（issue #323）。1回の読み直しは250回まで・offset は APIの上限（5000）をこえない
     deep_calls = []
     def deep_call(params):
         deep_calls.append(dict(params))
-        return [] if "gte_date" in params else [past_item(5)] * 100
+        return [dict(past_item(5), content_id=f"deep{len(deep_calls):04d}{n:03d}") for n in range(100)]
     tmp_deep = tempfile.mkdtemp()
     for _n in ("sale.json", "sale_history.json", "price_history.json"):
         shutil.copy(os.path.join(os.path.dirname(r_sale), _n) if _n != "sale_history.json" else r_hist, os.path.join(tmp_deep, _n))
     with contextlib.redirect_stdout(io.StringIO()):
         m_s.refresh_sales(now_r, call=deep_call, sale_path=os.path.join(tmp_deep, "sale.json"), history_path=os.path.join(tmp_deep, "sale_history.json"))
     shutil.rmtree(tmp_deep)
-    _deep = [c["offset"] for c in deep_calls if "gte_date" not in c]
-    check("セールの読み直し: 人気順は上位5千本まで（offset は上限の5000をこえない）", _deep and max(_deep) == 4901 and len(_deep) == 50, (_deep[-3:], len(_deep)))
+    _deep = [c["offset"] for c in deep_calls]
+    _deep_win = {(c.get("gte_date"), c["lte_date"]) for c in deep_calls}
+    check("セールの読み直し: 発売日の区切り39（月ごと24・1年ごと14・それより前）と新着で223回（250回まで。前は500回）・offset は上限の5000をこえない",
+          len(_deep) == 223 <= m_s.SALE_REFRESH_MAX_CALLS and max(_deep) <= m_s.API_OFFSET_MAX and len(_deep_win) == 40
+          and all(n * m_s.CATALOG_PAGE <= m_s.API_OFFSET_MAX for n in [c for _, c in m_s.SALE_WINDOW_SPANS] + [m_s.SALE_WINDOW_OLDER_CALLS]), (len(_deep), max(_deep), len(_deep_win)))
     rx = {r["c"]: r for r in rs.get("extra", [])}
-    check("このサイトに無いセール中の作品も、特集ごとに保存する（人気順の順位・タイトル・URL・画像・発売日・メーカー・出演者・ジャンル。未成年を連想させる作品は入れない）",
-          set(rx) == {"notonsite01"} and rs["campaigns"][rx["notonsite01"]["k"]]["title"] == "10時からのセール30％OFF" and rx["notonsite01"]["r"] == 3
+    check("このサイトに無いセール中の作品も、特集ごとに保存する（全体の人気順位＝区切って読むので「まだ分からない」の50000・タイトル・URL・画像・発売日・メーカー・出演者・ジャンル。未成年を連想させる作品は入れない）",
+          set(rx) == {"notonsite01"} and rs["campaigns"][rx["notonsite01"]["k"]]["title"] == "10時からのセール30％OFF" and rx["notonsite01"]["r"] == m_s.UNKNOWN_RANK
           and rx["notonsite01"]["t"] == "このサイトに無い作品" and rx["notonsite01"]["u"].startswith("https://") and rx["notonsite01"]["a"] == ["だれか"], rs.get("extra"))
-    check("特集ごとの本数（人気順の上位5万本のうち。このサイトの作品も、無い作品も、未成年を連想させる作品も数える）",
+    check("特集ごとの本数（区切りごとの人気順で見かけたもの。このサイトの作品も、無い作品も、未成年を連想させる作品も数える）",
           {c["title"]: c.get("n") for c in rs["campaigns"]} == {"10時からのセール30％OFF": 3, "日替わりセール★": None}, rs["campaigns"])
     rh = {r["title"]: r for r in json.load(open(r_hist, encoding="utf-8"))["campaigns"]}
     check("セールの履歴: 10時に始まったセールを、その日に見かけたことになる", rh["10時からのセール30％OFF"]["first"] == day(1) and rh["10時からのセール30％OFF"]["max_off"] == 40, rh.get("10時からのセール30％OFF"))
@@ -1754,10 +1757,8 @@ with tempfile.TemporaryDirectory() as tmp_r:
     open(r_sale, "w").write("{壊れている")
     saved_r4, _ = m_s.refresh_sales(now_r, call=r_call, sale_path=r_sale, history_path=r_hist)
     check("前のセールのデータが壊れていたら、上書きしない", not saved_r4 and open(r_sale).read() == "{壊れている")
-print("\n■ セールの読み直しは、はじめに上位1万本だけ（顔ぶれが前と同じなら、そこでやめる。運営者の「日時のあるセールが分かったら、読み込みを短縮」）")
+print("\n■ セールの読み直しは、発売日の期間で区切って、区切りごとに人気順の上から（issue #323。APIの offset の上限は1つの検索の条件ごと）")
 camp_q = {"date_begin": day(1) + " 00:00:00", "date_end": day(4) + " 23:59:59", "title": "週末クイック30％OFF"}
-camp_deep = {"date_begin": day(1) + " 00:00:00", "date_end": day(2) + " 23:59:59", "title": "奥のセール20％OFF"}
-camp_new = {"date_begin": day(1) + " 12:00:00", "date_end": day(5) + " 23:59:59", "title": "昼からのセール"}
 
 
 def q_sale(cid, camp):
@@ -1766,69 +1767,35 @@ def q_sale(cid, camp):
     return it_
 
 
-q_fill = [make_api_item(f"qfill{n:05d}", -60, actress=("だれか",), maker="どこか", title="ふつうの作品") for n in range(300)]
-q_page1 = [on_sale(3, [camp_q])] + q_fill[:99]
-q_page2 = [q_sale(f"qq{n:05d}", camp_q) for n in range(50)] + q_fill[99:149]
-q_page3 = [q_sale(f"qd{n:05d}", camp_deep) for n in range(30)]
 with tempfile.TemporaryDirectory() as tmp_q:
     q_sale_path, q_hist = os.path.join(tmp_q, "sale.json"), os.path.join(tmp_q, "sale_history.json")
     q_calls = []
-    q_first = {"rows": q_page1}
+    now_q = (TODAY + timedelta(days=1)).replace(hour=10, minute=17)
+    month1 = now_q.strftime("%Y-%m-01T00:00:00")
 
     def q_call(params):
-        q_calls.append(params["offset"] if "gte_date" not in params else "new")
-        if "gte_date" in params:
-            return []
-        return {1: q_first["rows"], 101: q_page2, 201: q_page3}.get(params["offset"], [])
+        q_calls.append((params.get("gte_date"), params["offset"]))
+        if params.get("gte_date") == month1:  # 今月の区切り: 40本
+            return [q_sale(f"qm{n:05d}", camp_q) for n in range(40)] if params["offset"] == 1 else []
+        if "gte_date" not in params:  # それより前の全部: 40本
+            return [q_sale(f"qo{n:05d}", camp_q) for n in range(40)] if params["offset"] == 1 else []
+        return []
 
-    saved_quick, saved_top = m_s.SALE_QUICK_CALLS, m_s.SALE_REFRESH_TOP_CALLS
-    m_s.SALE_QUICK_CALLS, m_s.SALE_REFRESH_TOP_CALLS = 1, 3
+    saved_spans, saved_older = m_s.SALE_WINDOW_SPANS, m_s.SALE_WINDOW_OLDER_CALLS
+    m_s.SALE_WINDOW_SPANS, m_s.SALE_WINDOW_OLDER_CALLS = ((1, 2), (1, 2)), 2
     try:
-        now_q = (TODAY + timedelta(days=1)).replace(hour=10, minute=17)
         with contextlib.redirect_stdout(io.StringIO()):
-            m_s.refresh_sales(now_q, call=q_call, sale_path=q_sale_path, history_path=q_hist)
+            _, lines_q = m_s.refresh_sales(now_q, call=q_call, sale_path=q_sale_path, history_path=q_hist)
         q1 = json.load(open(q_sale_path, encoding="utf-8"))
         qc = {c["title"]: c for c in q1["campaigns"]}
-        check("前の記録が無い日は、5万本（テストでは3回分）まで読む・5万本まで読んだ日と、いちばん早く終わる日時・特集ごとの本数といちばん上の順位",
-              [c for c in q_calls if c != "new"] == [1, 101, 201] and q1["full"] == {"date": day(1), "next_end": day(2) + " 23:59"}
-              and qc["週末クイック30％OFF"]["n"] == 51 and qc["週末クイック30％OFF"]["top"] == 1 and qc["奥のセール20％OFF"]["n"] == 30 and qc["奥のセール20％OFF"]["top"] == 201, (q_calls, q1.get("full"), qc))
-        q_calls.clear()
-        with contextlib.redirect_stdout(io.StringIO()):
-            _, lines_q2 = m_s.refresh_sales(now_q.replace(hour=12, minute=17), call=q_call, sale_path=q_sale_path, history_path=q_hist)
-        q2 = json.load(open(q_sale_path, encoding="utf-8"))
-        qc2 = {c["title"]: c for c in q2["campaigns"]}
-        check("顔ぶれが同じなら、上位1万本（1回）でやめる・本数と5万本まで読んだ日はそのまま・このサイトに無い作品は前のデータから（48本まで）",
-              [c for c in q_calls if c != "new"] == [1] and q2["full"] == q1["full"] and qc2["週末クイック30％OFF"]["n"] == 51 and qc2["奥のセール20％OFF"]["n"] == 30
-              and sum(1 for r in q2["extra"] if q2["campaigns"][r["k"]]["title"] == "週末クイック30％OFF") == 48
-              and sum(1 for r in q2["extra"] if q2["campaigns"][r["k"]]["title"] == "奥のセール20％OFF") == 30 and "上位1万本だけ" in lines_q2[0], (q_calls, lines_q2))
-        open(os.path.join(tmp_q, "keep.json"), "w", encoding="utf-8").write(open(q_sale_path, encoding="utf-8").read())
-        q_calls.clear()
-        with contextlib.redirect_stdout(io.StringIO()):
-            _, lines_q3 = m_s.refresh_sales((TODAY + timedelta(days=3)).replace(hour=0, minute=35), call=q_call, sale_path=q_sale_path, history_path=q_hist)
-        check("前に数えた特集のどれかが終わる日時（next_end）をすぎたら、5万本まで読む", [c for c in q_calls if c != "new"] == [1, 101, 201] and "終わったセール" in lines_q3[0], (q_calls, lines_q3))
-        shutil.copy(os.path.join(tmp_q, "keep.json"), q_sale_path)
-        q_first["rows"] = [on_sale(3, [camp_q]), q_sale("qnew00001", camp_new)] + q_fill[:98]
-        q_calls.clear()
-        with contextlib.redirect_stdout(io.StringIO()):
-            _, lines_q4 = m_s.refresh_sales(now_q.replace(hour=13, minute=17), call=q_call, sale_path=q_sale_path, history_path=q_hist)
-        check("上位1万本に、数えていない特集があれば、5万本まで読む", [c for c in q_calls if c != "new"] == [1, 101, 201] and "新しいセール" in lines_q4[0], (q_calls, lines_q4))
-        shutil.copy(os.path.join(tmp_q, "keep.json"), q_sale_path)
-        q_first["rows"] = q_fill[:100]
-        q_calls.clear()
-        with contextlib.redirect_stdout(io.StringIO()):
-            _, lines_q5 = m_s.refresh_sales(now_q.replace(hour=13, minute=17), call=q_call, sale_path=q_sale_path, history_path=q_hist)
-        check("前は上位1万本に作品があった特集を見かけなかったら、5万本まで読む", [c for c in q_calls if c != "new"] == [1, 101, 201] and "見かけなくなった" in lines_q5[0], (q_calls, lines_q5))
-        shutil.copy(os.path.join(tmp_q, "keep.json"), q_sale_path)
-        q_first["rows"] = q_page1
-        q_calls.clear()
-        with contextlib.redirect_stdout(io.StringIO()):
-            _, lines_q6 = m_s.refresh_sales((TODAY + timedelta(days=4)).replace(hour=10, minute=17), call=q_call, sale_path=q_sale_path, history_path=q_hist)
-        check("前に5万本まで読んでから3日たったら、5万本まで読む", [c for c in q_calls if c != "new"] == [1, 101, 201] and "3日" in lines_q6[0], (q_calls, lines_q6))
-        full_k, tops_k = m_s.active_meta(now_q.strftime("%Y-%m-%d %H:%M"), os.path.join(tmp_q, "keep.json"))
-        check("毎日の更新が sale.json を書き直すときも、5万本まで読んだ記録と、期間中の特集のいちばん上の順位を残す",
-              full_k == q1["full"] and set(k[0] for k in tops_k) == {"週末クイック30％OFF", "奥のセール20％OFF"}, (full_k, tops_k))
+        q_ex = [r["c"] for r in q1["extra"]]
+        check("区切りごとに読む（今月・先月・それより前の3つと新着。100本に足りない区切りは1回で次へ）・本数は区切りで見かけた分の合計（80本）",
+              len(q_calls) == 4 and qc["週末クイック30％OFF"]["n"] == 80 and "発売日の区切り 3つ" in lines_q[0], (q_calls, lines_q))
+        check("このサイトに無い作品は、区切りの中の順位の高い順（同じなら新しい区切り）に48本まで・順位は「まだ分からない」",
+              len(q_ex) == 48 and set(q_ex) == {f"qm{n:05d}" for n in range(24)} | {f"qo{n:05d}" for n in range(24)}
+              and all(r["r"] == m_s.UNKNOWN_RANK for r in q1["extra"]) and "full" not in q1 and "top" not in qc["週末クイック30％OFF"], q_ex[:4])
     finally:
-        m_s.SALE_QUICK_CALLS, m_s.SALE_REFRESH_TOP_CALLS = saved_quick, saved_top
+        m_s.SALE_WINDOW_SPANS, m_s.SALE_WINDOW_OLDER_CALLS = saved_spans, saved_older
 with tempfile.TemporaryDirectory() as tmp_x:
     x_path = os.path.join(tmp_x, "sale.json")
     c_old = {"title": "日替わりセール◇", "begin": "2026-10-10 00:00", "end": "2026-10-10 23:59"}

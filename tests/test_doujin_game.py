@@ -314,8 +314,10 @@ rf = open(os.path.join(ROOT, ".github", "workflows", "refresh-data.yml"), encodi
 check("取り直しのワークフロー: 「同人・ゲームだけ」のときは、ほかの取り直しを動かさない",
       "floors_only" in rf and rf.count("inputs.floors_only != '1'") >= 4 and "python scripts/doujin_game.py --update" in rf)
 
-check("どの売り場も、一覧を読む回数は APIの offset の上限（5,000本＝50回）まで（max_calls・campaign_calls。issue #322）",
-      all(c["max_calls"] * D.PAGE <= D.G.API_OFFSET_MAX and c.get("campaign_calls", 0) * D.PAGE <= D.G.API_OFFSET_MAX for c in F.FLOORS.values()))
+check("どの売り場も、一覧を読む回数は APIの offset の上限（5,000本＝50回）まで（max_calls・campaign_windows の区切りごと。issue #322・#323）",
+      all(c["max_calls"] * D.PAGE <= D.G.API_OFFSET_MAX for c in F.FLOORS.values())
+      and all(n * D.PAGE <= D.G.API_OFFSET_MAX for c in F.FLOORS.values() if c.get("campaign_windows")
+              for n in [m for _, m in c["campaign_windows"][0]] + [c["campaign_windows"][1]]))
 
 print("\n■ 新しい売り場（アニメ・素人・成人映画・コミック・写真集・VR見放題。2026-10-10）")
 check("本数: アニメ・成人映画・コミック・写真集・VR見放題は100本・素人は3,000本（運営者の希望。2026-10-12 に500本から1,000本・2026-10-28 に3,000本）。API の service/floor は 2026-10-10 に本物で確認したもの",
