@@ -148,7 +148,7 @@ def probe_ten_yen():
                         tens.append(raw)
                     elif pr is not None and pr > T.PRICE:
                         stop = True
-                if stop or len(got) < 100:
+                if stop or len(got) < 100 or off + 100 > G.API_OFFSET_MAX:  # APIの offset の上限（issue #322）
                     break
                 off += 100
         except RuntimeError as e:
