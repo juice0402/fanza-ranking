@@ -25,6 +25,7 @@ CLAUDE.md は5,000字くらいに保つ（いまの決まり・作り・やり�
 ## 仕組み
 
 毎日 0:05 `update.yml`（`get_new_releases.py` など → main に commit → `deploy.yml`）、0:20 Claude のコメント・紹介文、月曜 0:50 Claude のまとめ・読み物（手順は docs/claude-*.md）、ほかにセール・10円セール・見張り `mihari.yml`・マージの印 `merge-ok.yml` など。表は docs/shikumi.md の「毎日・毎週の仕組み（くわしい表）」、見張りとマージの印は同じファイルの「見張り（mihari.yml）」「マージの印（merge-ok.yml）」。
+DMM の API の offset は5,000まで（2026-12-21〜。`get_new_releases.py` の `API_OFFSET_MAX` の1か所。docs/architecture.md の「APIの offset の上限」）。
 週1回の仕事は、日曜から月曜に日付が変わったあとにそろえる。Gemini を使うのは `get_new_releases.py` のコメントの下書きだけ（守ること8）。ほかの道具・取り直し（`refresh-data.yml`）は使わない。
 
 ## コマンド

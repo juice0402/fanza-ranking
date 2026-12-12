@@ -189,6 +189,22 @@ else:
         check("名簿: 生年月日は空か、18歳以上になる日付", all(_adult_birthday(r.get("birthday", "")) for r in drows), [r.get("id") for r in drows if not _adult_birthday(r.get("birthday", ""))][:5])
         check("名簿: どの人にも、検索に使える項目（体型・身長・生年月日）がある", all(any(r.get(k) for k in ("bust", "waist", "hip", "height", "birthday")) for r in drows))
         check("名簿に、APIのIDらしき文字列が入っていない", "api_id" not in open(DIRECTORY, encoding="utf-8").read())
+        # APIの offset の上限（5,000。2026-12-21〜。issue #322）: 1つの絞り込みが上限をこえると、その後ろの人を読めない。いまの名簿で数えて、4,000人まで
+        sys.path.insert(0, ROOT)
+        import get_new_releases as _G  # noqa: E402
+
+        def _in_filter(r, f):
+            for k, v in f.items():
+                field, op = k[4:], k[:3]
+                val = r.get(field)
+                if not val:
+                    return False
+                if (op == "gte" and val < v) or (op == "lte" and val > v):
+                    return False
+            return True
+        _chunks = [sum(1 for r in drows if _in_filter(r, f)) for f in _G.DIRECTORY_FILTERS]
+        check(f"名簿: どの絞り込み（DIRECTORY_FILTERS）も {_G.DIRECTORY_CHUNK_MAX:,}人まで（APIの offset の上限 {_G.API_OFFSET_MAX:,} に余裕をもたせる。こえたら分け直す）",
+              all(n <= _G.DIRECTORY_CHUNK_MAX for n in _chunks) and _G.DIRECTORY_CHUNK_MAX < _G.API_OFFSET_MAX, _chunks)
 
 if not os.path.exists(RANKING):
     print("  （ranking.json はまだありません。最初の毎日の更新で作られます）")
@@ -346,11 +362,6 @@ else:
                       and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(r.get("d", ""))) and isinstance(r.get("m"), str) and isinstance(r.get("a"), list) and isinstance(r.get("g"), list)
                       and (("p" not in r and "l" not in r) or (isinstance(r.get("p"), int) and isinstance(r.get("l"), int) and 0 < r["p"] < r["l"])) for r in extra)
               and all(isinstance(c.get("n", 1), int) and c.get("n", 1) > 0 for c in camps if isinstance(c, dict)), str(extra)[:80])
-        _sfull = salej.get("full") if isinstance(salej, dict) else None
-        check("sale.json: 5万本まで読んだ記録（full: 日付・いちばん早く終わる日時。まだ無いこともある）・特集のいちばん上の順位（top: 1以上の数字）",
-              (_sfull is None or (isinstance(_sfull, dict) and set(_sfull) == {"date", "next_end"} and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(_sfull["date"]))
-                                  and re.fullmatch(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2})?", str(_sfull["next_end"]))))
-              and all(isinstance(c.get("top", 1), int) and c.get("top", 1) > 0 for c in camps if isinstance(c, dict)), str(_sfull))
 
 SALE_HISTORY = os.path.join(ROOT, "site", "src", "data", "sale_history.json")
 if not os.path.exists(SALE_HISTORY):

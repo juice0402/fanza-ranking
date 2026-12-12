@@ -126,6 +126,12 @@ with contextlib.redirect_stdout(io.StringIO()):
 check("続けて3回失敗したら止めて、最後まで読めなかった印（complete: false）", not st_f["complete"] and len(picked_f) == 75 and st_f["fails"] == 3, st_f)
 picked_s, st_s = D.scan("doujin", TODAY, FakeAPI(rows[:120]))
 check("一覧が途中で終わったら、そこまで（最後まで読めた扱い）", st_s["complete"] and len(picked_s) == 90, (len(picked_s), st_s))
+F.FLOORS["doujin"].update(target=3000, max_calls=80)  # 上限より多く頼んでも
+api_cap = FakeAPI([raw(n, title=("放課後のなにか" if n % 2 == 0 else None)) for n in range(1, 9001)])
+picked_cap, st_cap = D.scan("doujin", TODAY, api_cap)
+_cap_offs = [int(c["offset"]) for c in api_cap.calls if not c.get("gte_date")]
+check("APIの offset の上限（5,000）まで読んだら、そこでやめる（最後まで読めた扱い。3,000本にとどかなくても止まらない。issue #322）",
+      max(_cap_offs) == 4901 and st_cap["calls"] == 50 and st_cap["complete"] and len(picked_cap) == 2500, (max(_cap_offs), st_cap, len(picked_cap)))
 F.FLOORS["doujin"].update(saved)
 
 saved_g = dict(F.FLOORS["game"])
@@ -160,6 +166,10 @@ check("今日の上位に無い作品: コメントのある作品は残す（�
 old2 = {"items": {**old_items, "d_100099": D.parse_floor_item(raw(99), "doujin")}, "ranks": {**old["ranks"], "d_100099": 4}}
 data2, res2 = D.merge(old2, [dict(x) for x in fresh], {"complete": True, "scanned": 200, "skipped": 3}, "2026-10-09")
 check("今日の上位に無い、コメントの無い作品は外す", "d_100099" not in data2["items"] and res2["removed"] == 1, res2)
+old5 = {"items": {**old_items, "d_100099": D.parse_floor_item(raw(99), "doujin")}, "ranks": {**old["ranks"], "d_100099": 5687}}
+data5, res5 = D.merge(old5, [dict(x) for x in fresh], {"complete": True, "scanned": 5000, "skipped": 3}, "2026-10-09")
+check("前の順位が APIの offset の上限（5,000）より下の作品は、もう見かけられないので外さない（順位は前のまま。issue #322）",
+      "d_100099" in data5["items"] and data5["ranks"]["d_100099"] == 5687 and res5["trusted"] and res5["removed"] == 0, res5)
 data3, res3 = D.merge(old2, [dict(x) for x in fresh], {"complete": False, "scanned": 100, "skipped": 0}, "2026-10-09")
 check("最後まで読めなかった日は、前の作品を外さない（順位も前のまま）", "d_100099" in data3["items"] and data3["ranks"]["d_100099"] == 4 and not res3["trusted"], res3)
 big_old = {"items": {f"d_{200000 + i}": D.parse_floor_item(raw(100000 + i), "doujin") for i in range(200)}, "ranks": {}}
@@ -292,7 +302,7 @@ check("本物の置き場所は site/src/data（毎日の更新が保存する�
       and H.sale_history_path().endswith(os.path.join("site", "src", "data", "floor_sale_history.json")))
 
 print("\n■ 本番の設定")
-check("同人は3,000本（2026-10-28 に1,000本から）・ゲームは500本（運営者の希望。2026-10-09）・ゲームは予約も", F.FLOORS["doujin"]["target"] == 3000 and F.FLOORS["doujin"]["max_calls"] >= 70 and F.FLOORS["game"]["target"] == 500 and F.FLOORS["game"]["upcoming"] > 0)
+check("同人は3,000本（2026-10-28 に1,000本から）・ゲームは500本（運営者の希望。2026-10-09）・ゲームは予約も", F.FLOORS["doujin"]["target"] == 3000 and F.FLOORS["doujin"]["max_calls"] == 50 and F.FLOORS["game"]["target"] == 500 and F.FLOORS["game"]["upcoming"] > 0)
 check("同人は service=doujin・floor=digital_doujin、ゲームは service=pcgame・floor=digital_pcgame（2026-10-09 に本物のAPIで確認）",
       (F.FLOORS["doujin"]["service"], F.FLOORS["doujin"]["floor"], F.FLOORS["game"]["service"], F.FLOORS["game"]["floor"]) == ("doujin", "digital_doujin", "pcgame", "digital_pcgame"))
 wf = open(os.path.join(ROOT, ".github", "workflows", "update.yml"), encoding="utf-8").read()
@@ -304,9 +314,14 @@ rf = open(os.path.join(ROOT, ".github", "workflows", "refresh-data.yml"), encodi
 check("取り直しのワークフロー: 「同人・ゲームだけ」のときは、ほかの取り直しを動かさない",
       "floors_only" in rf and rf.count("inputs.floors_only != '1'") >= 4 and "python scripts/doujin_game.py --update" in rf)
 
+check("どの売り場も、一覧を読む回数は APIの offset の上限（5,000本＝50回）まで（max_calls・campaign_windows の区切りごと。issue #322・#323）",
+      all(c["max_calls"] * D.PAGE <= D.G.API_OFFSET_MAX for c in F.FLOORS.values())
+      and all(n * D.PAGE <= D.G.API_OFFSET_MAX for c in F.FLOORS.values() if c.get("campaign_windows")
+              for n in [m for _, m in c["campaign_windows"][0]] + [c["campaign_windows"][1]]))
+
 print("\n■ 新しい売り場（アニメ・素人・成人映画・コミック・写真集・VR見放題。2026-10-10）")
 check("本数: アニメ・成人映画・コミック・写真集・VR見放題は100本・素人は3,000本（運営者の希望。2026-10-12 に500本から1,000本・2026-10-28 に3,000本）。API の service/floor は 2026-10-10 に本物で確認したもの",
-      all(F.FLOORS[k]["target"] == 100 for k in ("anime", "cinema", "comic", "photo", "vr")) and F.FLOORS["amateur"]["target"] == 3000 and F.FLOORS["amateur"]["max_calls"] >= 70
+      all(F.FLOORS[k]["target"] == 100 for k in ("anime", "cinema", "comic", "photo", "vr")) and F.FLOORS["amateur"]["target"] == 3000 and F.FLOORS["amateur"]["max_calls"] == 50
       and [(F.FLOORS[k]["service"], F.FLOORS[k]["floor"]) for k in ("anime", "amateur", "cinema", "comic", "photo", "vr")]
       == [("digital", "anime"), ("digital", "videoc"), ("digital", "nikkatsu"), ("ebook", "comic"), ("ebook", "photo"), ("monthly", "vr")]
       and len({F.FLOORS[k]["file"] for k in F.FLOORS}) == len(F.FLOORS) and len({F.FLOORS[k]["env"] for k in F.FLOORS}) == len(F.FLOORS))

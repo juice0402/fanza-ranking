@@ -16,7 +16,7 @@ GitHub Actions から毎日自動で実行されます。
 保存先（出演者）: site/src/data/actresses.json … 出演者ごとの顔写真・体型・年齢の元データ・FANZAの全作品リンク（FANZA公式のデータ）
 保存先（売れ筋）: site/src/data/ranking.json … FANZAの人気順（売れ筋）の上位6本（画面に出すのは先頭の3本。「VR作品を隠す」ときは、VRを除いて、次の順位から差し替える）
 保存先（女優検索の名簿）: site/src/data/actress_directory.json … FANZA公式の出演者検索の一覧（体型・身長・生年月日が載っている人）
-保存先（過去作品）: site/src/data/catalog/YYYY-MM.json … FANZAの人気順の上位（CATALOG_LIMIT 本まで。2026-10-09 から1万本）の、発売済みの作品。
+保存先（過去作品）: site/src/data/catalog/YYYY-MM.json … FANZAの人気順の上位（CATALOG_LIMIT 本まで。2026-10-09 から1万本・2026-12-12 から5千本＝APIの offset の上限）の、発売済みの作品。
   毎日、その日の上位1,000本を取り直し、その下を続きから3,000本ずつ。順位は catalog_rank.json、続きの場所は catalog_state.json。
 保存先（人気順）: site/src/data/popularity.json … 新着の人気順（最近30日の発売の、その日の上位500本）と、毎日の更新の作品の全体の人気順の順位
 保存先（きょうの数字）: site/src/data/today.json … FANZA動画の日ごとの発売本数（7日分）・予約受付中の本数・予約の人気順の上位30本
@@ -78,10 +78,18 @@ ACTRESSES_PATH = os.environ.get("ACTRESSES_PATH", os.path.join(os.path.dirname(D
 RANKING_PATH = os.environ.get("RANKING_PATH", os.path.join(os.path.dirname(DATA_PATH), "ranking.json"))
 # --- 女優検索の名簿（FANZA公式の出演者検索で、体型・身長・生年月日のどれかが載っている人を、一覧で集める）---
 DIRECTORY_PATH = os.environ.get("DIRECTORY_PATH", os.path.join(os.path.dirname(DATA_PATH), "actress_directory.json"))
-DIRECTORY_CALLS_PER_RUN = int(os.environ.get("DIRECTORY_CALLS", "40"))  # 1回の実行で一覧を取りに行く回数（1回100人。全部で約200回 → 5日ほどで一回り）
+DIRECTORY_CALLS_PER_RUN = int(os.environ.get("DIRECTORY_CALLS", "40"))  # 1回の実行で一覧を取りに行く回数（1回100人。全部で約220回 → 6日ほどで一回り）
 DIRECTORY_PAGE = 100        # 一覧の1回の人数（APIの上限）
-# 一覧の絞り込み（順に一回りする）。2026-10-04 の調べ: バストあり 約8,800人・身長あり 約6,400人・生年月日あり 約5,000人（全体は約60,000人）
-DIRECTORY_FILTERS = ({"gte_bust": 1}, {"gte_height": 1}, {"gte_birthday": "1900-01-01"})
+# 一覧の絞り込み（順に一回りする）。2026-10-04 の調べ: バストあり 約8,800人・身長あり 約6,400人・生年月日あり 約5,000人（全体は約60,000人）。
+# APIの offset の上限が5,000になる（2026-12-21 12:00〜。API_OFFSET_MAX）ので、1つの絞り込みが4,000人までになるように範囲で分ける（issue #322）。
+# 2026-12-12 の名簿（9,095人）で数えた人数: バスト 〜84 3,212人・85〜89 3,305人・90〜 2,269人／身長 〜159 3,398人・160〜 3,034人／
+# 生年月日 〜1985年 2,894人・1986年〜 2,057人（tests/test_data.py が、どの絞り込みも4,000人までかを見る）
+DIRECTORY_FILTERS = ({"gte_bust": 1, "lte_bust": 84}, {"gte_bust": 85, "lte_bust": 89}, {"gte_bust": 90},
+                     {"gte_height": 1, "lte_height": 159}, {"gte_height": 160},
+                     {"gte_birthday": "1900-01-01", "lte_birthday": "1985-12-31"}, {"gte_birthday": "1986-01-01"})
+# 絞り込みの分け方の番号。DIRECTORY_FILTERS を変えたら1つ上げる（分け方が変わった最初の一回りでは、名簿から人を外さない＝load_directory）
+DIRECTORY_SPLIT = 2
+DIRECTORY_CHUNK_MAX = 4000  # 1つの絞り込みの人数のめやすの上限（APIの offset の上限5,000に余裕をもたせる）
 ACTRESS_IMAGE_KEY = re.compile(r"^https://pics\.dmm\.co\.jp/mono/actjpgs/(?:thumbnail/)?([a-z0-9_]{1,60})\.jpg$")
 # --- 過去作品（カタログ。FANZAの人気順に、発売済みの作品を毎日少しずつ集める。Gemini は使わない）---
 CATALOG_DIR = os.environ.get("CATALOG_DIR", os.path.join(os.path.dirname(DATA_PATH), "catalog"))  # 発売月ごとのファイル（YYYY-MM.json）
@@ -90,23 +98,32 @@ CATALOG_RANK_PATH = os.environ.get("CATALOG_RANK_PATH", os.path.join(os.path.dir
 YOMIMONO_PATH = os.environ.get("YOMIMONO_PATH", os.path.join(os.path.dirname(DATA_PATH), "yomimono.json"))  # 読み物（厳選の5本の作品は過去作品から外さない・消えたら取り直す。2026-12-07 #314）
 PICKS_REFETCH_PER_RUN = 10  # 消えた厳選の作品を、1回の実行で取り直す本数の上限
 CATALOG_TOP_CALLS = int(os.environ.get("CATALOG_TOP_CALLS", "10"))  # 毎日、その日の人気順の上位を取り直す回数（10回＝上位1,000本。毎日の順位で入れ替える）
-CATALOG_CALLS_PER_RUN = int(os.environ.get("CATALOG_CALLS", "30"))  # 上位より下を、続きから取る回数（1回100本。30回で3,000本 → 上位1万本は3日ほどで一回り）
+CATALOG_CALLS_PER_RUN = int(os.environ.get("CATALOG_CALLS", "30"))  # 上位より下を、続きから取る回数（1回100本。30回で3,000本 → 上位5千本は2日ほどで一回り）
 CATALOG_PAGE = 100          # 一覧の1回の本数（APIの上限）
-CATALOG_MAX_OFFSET = 50000  # 一覧の offset の上限（APIの決まり。人気順の上位5万本まで。2026-10-04 に本物のAPIで確認）
+# APIの offset の上限（ItemList・ActressSearch・GenreSearch など全部）。2026-12-21 12:00 から 50,000 → 5,000 に下がる（DMM のお知らせ 12/11。issue #322）。
+# offset がこれをこえる呼び出しはしない（scripts/ の道具も、この1か所を使う）
+API_OFFSET_MAX = 5000
+# 過去作品の人気順位の「まだ分からない」の目印（新着の人気順だけで見つけた作品）・順位の範囲の上限。APIの上限とは別のもの（変えない。
+# scripts/claude_comments.py・claude_yomimono.py・floor_data.py・site/src/lib/popularity.js も 50000）
+UNKNOWN_RANK = 50000
 # 集める深さ（人気順の上位何本までを過去作品にするか）。運営者の希望で、質の高い作品だけを、ほぼ全部に作品ページを付けて持つ（2026-10-04 夜）:
 # 5万本だと作品ページは2割・3万本だと4割だが、1.5万本なら、無料プランの2万ファイルの中で、ほぼ全部（99%）に作品ページを作れる。
 # 2026-10-09 に、運営者の判断で1万本にした（FANZA同人 1,000本・FANZAゲーム 500本のページの分を空けるため。scripts/doujin_game.py）。
-# 上位1万本より下の作品は、2回続けて一回りで見かけなかったところで外れる（prune_catalog）
-CATALOG_LIMIT = min(CATALOG_MAX_OFFSET, int(os.environ.get("CATALOG_LIMIT", "10000")))
+# 2026-12-12 に、APIの offset の上限（API_OFFSET_MAX）に合わせて5千本にした（issue #322。運営者の判断）。
+# 上位5千本の作品は、2回続けて一回りで見かけなかったところで外れる（prune_catalog）。
+# 前に集めた人気の5,001〜1万位の作品（最後に見た順位が CATALOG_LIMIT より下）は外さない（順位は最後に見た順位のまま止まる）
+CATALOG_LIMIT = min(API_OFFSET_MAX, int(os.environ.get("CATALOG_LIMIT", "5000")))
 # 新着の人気順（最近 NEW_RANK_DAYS 日に発売された作品の、その日の人気順の上位 NEW_RANK_CALLS×100本）。「新着の人気順」のランキングに使う
 NEW_RANK_CALLS = int(os.environ.get("NEW_RANK_CALLS", "5"))
 NEW_RANK_DAYS = 7  # 運営者の希望で1週間（毎日たくさん発売されるので、30日では新着らしさが薄い。2026-10-04 夜）
-SALE_REFRESH_TOP_CALLS = int(os.environ.get("SALE_REFRESH_TOP_CALLS", "500"))  # セールの読み直し（--sales-only）: 人気順の上位5万本（APIの offset の上限まで）
+# セールの読み直し（--sales-only）は、発売日の期間で区切って、区切りごとに人気順の上から読む（issue #323。APIの offset の上限 API_OFFSET_MAX は
+# 「1つの検索の条件ごと」なので、区切れば、それぞれで上位5千本まで読める。2026-12-12 までは、全体の人気順の上位5万本＝1回500回）。
+# 今月の1日から過去へ（月数, 読む回数＝100本ずつ）: 発売から1年以内は月ごとに500本・1〜2年は月ごとに300本・2〜16年は1年ごとに800本、
+# それより前は全部まとめて1,000本（release_windows）。新着の人気順の上位500本（SALE_REFRESH_NEW_CALLS）と合わせて1回223回（SALE_REFRESH_MAX_CALLS 以下。テストが見る）
+SALE_WINDOW_SPANS = ((1, 5),) * 12 + ((1, 3),) * 12 + ((12, 8),) * 14
+SALE_WINDOW_OLDER_CALLS = 10
 SALE_REFRESH_NEW_CALLS = 5   # と、新着の人気順の上位500本
-# はじめに読む深さ（上位1万本）。前に5万本まで読んだときから、セールの顔ぶれが変わっていなければ、ここでやめる（運営者の「日時のあるセールが分かったら、
-# 全部の売り場の読み込みを短縮できないかな？とことん最適化しよう」。2026-10-12）。顔ぶれが変わった日・SALE_FULL_EVERY_DAYS 日ごとは、続きから5万本まで
-SALE_QUICK_CALLS = int(os.environ.get("SALE_QUICK_CALLS", "100"))
-SALE_FULL_EVERY_DAYS = 3
+SALE_REFRESH_MAX_CALLS = 250  # 1回の読み直しの回数の上限（運営者の「回数が少ないほうに寄せる」。issue #323。前の500回の半分）
 SALE_EXTRA_PER_CAMPAIGN = 48  # このサイトに無い作品を、特集ごとに人気の高い順にこの本数まで保存する（特集ごとのページに並べる本数＝lib/sale.js の CAMPAIGN_ITEM_LIMIT）
 POPULAR_PREV_KEEP = 200  # 前の日の新着の人気順は、上位このくらいまで残す（「急上昇」を見つける用）
 POPULARITY_PATH = os.environ.get("POPULARITY_PATH", os.path.join(os.path.dirname(DATA_PATH), "popularity.json"))  # 新着の人気順と、毎日の更新の作品の全体の順位
@@ -1193,10 +1210,10 @@ def fill_profile_extras(actress_state, directory, today_str):
 
 
 def load_directory(today_str):
-    """名簿 {"cursor": {"filter": 番号, "offset": 何人目から}, "cycle_done": 一回りした日, "cycle_start": いまの一回りを始めた日,
+    """名簿 {"cursor": {"filter": 番号, "offset": 何人目から, "split": 分け方の番号}, "cycle_done": 一回りした日, "cycle_start": いまの一回りを始めた日,
     "prev_cycle_start": ひとつ前の一回りを始めた日, "rows": {id: 1行}} を読む。
     壊れていて読めないときは None（名簿の更新だけをやめる。ファイルは上書きしない）"""
-    state = {"cursor": {"filter": 0, "offset": 1}, "cycle_done": "", "cycle_start": today_str, "prev_cycle_start": "", "rows": {}}
+    state = {"cursor": {"filter": 0, "offset": 1, "split": DIRECTORY_SPLIT}, "cycle_done": "", "cycle_start": today_str, "prev_cycle_start": "", "rows": {}}
     if not os.path.exists(DIRECTORY_PATH):
         return state
     try:
@@ -1213,11 +1230,17 @@ def load_directory(today_str):
         fi, off = int(cur.get("filter", 0)), int(cur.get("offset", 1))
     except (TypeError, ValueError):
         fi, off = 0, 1
-    state["cursor"] = {"filter": fi if 0 <= fi < len(DIRECTORY_FILTERS) else 0, "offset": off if 1 <= off <= 50001 else 1}
+    state["cursor"] = {"filter": fi if 0 <= fi < len(DIRECTORY_FILTERS) else 0, "offset": off if 1 <= off <= API_OFFSET_MAX else 1, "split": DIRECTORY_SPLIT}
     state["cycle_done"] = day_key(raw.get("cycle_done"))
     # 一回りの始めた日（古い形のファイルには無い。そのときは今日から数え、ひとつ前は分からないので、最初の一回りでは誰も外さない）
     state["cycle_start"] = day_key(raw.get("cycle_start")) or today_str
     state["prev_cycle_start"] = day_key(raw.get("prev_cycle_start"))
+    if cur.get("split") != DIRECTORY_SPLIT:
+        # 絞り込みの分け方（DIRECTORY_FILTERS）が変わった: はじめの絞り込みから一回りし直す。その最初の一回りでは誰も外さない
+        # （ひとつ前の一回りを「分からない」にする＝prune_directory が外さない。分け方のちがいで取りこぼした人が消えないように。issue #322）
+        state["cursor"] = {"filter": 0, "offset": 1, "split": DIRECTORY_SPLIT}
+        state["cycle_start"] = today_str
+        state["prev_cycle_start"] = ""
     for r in raw["rows"]:
         row = directory_row(dict(r, image_small=f"https://pics.dmm.co.jp/mono/actjpgs/thumbnail/{r.get('img')}.jpg" if isinstance(r, dict) and r.get("img") else ""), today_str) if isinstance(r, dict) else None
         if row:
@@ -1265,6 +1288,7 @@ def update_directory(state, today_str, calls=None):
     (呼んだ回数, 取れた人数, 新しく足した人数) を返す。外した人数は state["pruned"]"""
     calls = DIRECTORY_CALLS_PER_RUN if calls is None else calls
     fi, off = state["cursor"]["filter"], state["cursor"]["offset"]
+    off = off if 1 <= off <= API_OFFSET_MAX else 1
     done = got = added = fails = 0
     while done < calls:
         params = dict(DIRECTORY_FILTERS[fi], sort="id", hits=DIRECTORY_PAGE, offset=off)
@@ -1289,14 +1313,20 @@ def update_directory(state, today_str, calls=None):
                 added += 1
             row["seen"] = today_str
             state["rows"][row["id"]] = row
-        if len(rows) < DIRECTORY_PAGE or (total is not None and off + DIRECTORY_PAGE > total) or off + DIRECTORY_PAGE > 50001:
+        capped = off + DIRECTORY_PAGE > API_OFFSET_MAX  # 次は offset の上限（API_OFFSET_MAX）をこえる
+        if capped and len(rows) >= DIRECTORY_PAGE and (total is None or total >= API_OFFSET_MAX):
+            # この絞り込みには、上限より後ろにも人がいる（読めない）。読めなかった人を外さないように、この一回りでは誰も外さない
+            print(f"  ⚠️ 女優の一覧（{fi + 1}番目の絞り込み）が{API_OFFSET_MAX:,}人をこえました。DIRECTORY_FILTERS を細かく分けてください（この一回りでは名簿から外しません）")
+            print(f"::warning title=名簿の絞り込みが上限をこえた::女優の一覧の{fi + 1}番目の絞り込みが{API_OFFSET_MAX:,}人をこえました。get_new_releases.py の DIRECTORY_FILTERS を分けてください")
+            state["prev_cycle_start"] = ""
+        if len(rows) < DIRECTORY_PAGE or (total is not None and off + DIRECTORY_PAGE > total) or capped:
             fi, off = (fi + 1) % len(DIRECTORY_FILTERS), 1
             if fi == 0:
                 state["cycle_done"] = today_str
                 state["pruned"] = state.get("pruned", 0) + prune_directory(state, today_str)
         else:
             off += DIRECTORY_PAGE
-    state["cursor"] = {"filter": fi, "offset": off}
+    state["cursor"] = {"filter": fi, "offset": off, "split": DIRECTORY_SPLIT}
     return done, got, added
 
 
@@ -1378,12 +1408,11 @@ def camp_key(camp):
     return (camp["title"], camp.get("begin") or "", camp["end"])
 
 
-def dump_sale_file(sales, date, extras=None, counts=None, tops=None, full=None):
+def dump_sale_file(sales, date, extras=None, counts=None):
     """セール中の作品 {cid: (キャンペーン, 価格, 定価)} → sale.json の文字（1作品1行・品番の順。キャンペーンは見かけた順に番号）。
     extras: このサイトに無いセール中の作品 {cid: (キャンペーン, 価格, 定価, 作品の情報)}（"extra" に。人気順の順位 r・タイトル t・URL u・画像 i・発売日 d・メーカー m・出演者 a・ジャンル g）。
-    counts: {キャンペーンの印: FANZAの人気順の上位5万本のうちの本数}（キャンペーンの "n" に。作品が1本も無いキャンペーンも、数えたものは残す）。
-    tops: {キャンペーンの印: 5万本まで読んだときの、いちばん上の順位}（"top"）。
-    full: {"date": 5万本まで読んだ日, "next_end": そのとき数えたキャンペーンのうち、いちばん早く終わる日時}（"full"。2026-10-12 から。refresh_sales の上位1万本だけで済ませる判断に使う）"""
+    r は過去作品の人気順位（分からなければ「まだ分からない」の UNKNOWN_RANK。発売日の区切りの中の順位は全体の順位ではないため。issue #323）。
+    counts: {キャンペーンの印: セールの読み直しで見かけた本数}（キャンペーンの "n" に。作品が1本も無いキャンペーンも、数えたものは残す）"""
     camps, rows, extra_rows = [], [], []
     for cid, (camp, price, list_price) in sorted(sales.items()):
         if camp not in camps:
@@ -1404,17 +1433,8 @@ def dump_sale_file(sales, date, extras=None, counts=None, tops=None, full=None):
         camp = {"title": ck[0], "begin": ck[1], "end": ck[2]}
         if counts[ck] and camp not in camps:
             camps.append(camp)
-    out_camps = []
-    for c in camps:
-        ck = camp_key(c)
-        c = dict(c, n=counts[ck]) if counts and counts.get(ck) else dict(c)
-        if tops and tops.get(ck):
-            c["top"] = tops[ck]
-        out_camps.append(c)
-    head = f'{{"date":{json.dumps(date)},'
-    if full and full.get("date"):
-        head += f'"full":{json.dumps({"date": full["date"], "next_end": full.get("next_end") or ""}, ensure_ascii=False, separators=(",", ":"))},'
-    text = (head + f'\n"campaigns":{json.dumps(out_camps, ensure_ascii=False)},\n"items":[\n'
+    out_camps = [dict(c, n=counts[camp_key(c)]) if counts and counts.get(camp_key(c)) else dict(c) for c in camps]
+    text = (f'{{"date":{json.dumps(date)},\n"campaigns":{json.dumps(out_camps, ensure_ascii=False)},\n"items":[\n'
             + ",\n".join(rows) + "\n]")
     if extra_rows:
         text += ',\n"extra":[\n' + ",\n".join(extra_rows) + "\n]"
@@ -1459,55 +1479,6 @@ def active_extras(now_str, site, path=None):
             {k: n for k, n in counts.items() if sale_active(k[2], now_str)})
 
 
-def load_sale_meta(path=None):
-    """sale.json の、5万本まで読んだ記録 → ({"date", "next_end"}, {キャンペーンの印: 本数}, {キャンペーンの印: いちばん上の順位})。無い・読めないときは空"""
-    try:
-        raw = read_json_file(path or SALE_PATH)
-    except ValueError:
-        return {}, {}, {}
-    if not isinstance(raw, dict) or not isinstance(raw.get("campaigns"), list):
-        return {}, {}, {}
-    full = raw.get("full") if isinstance(raw.get("full"), dict) else {}
-    full = {"date": str(full.get("date") or ""), "next_end": str(full.get("next_end") or "")} if re.match(r"^\d{4}-\d{2}-\d{2}$", str(full.get("date") or "")) else {}
-    counts, tops = {}, {}
-    for c in raw["campaigns"]:
-        if not isinstance(c, dict) or not str(c.get("title") or "") or not str(c.get("end") or ""):
-            continue
-        ck = (str(c["title"]), str(c.get("begin") or ""), str(c["end"]))
-        if isinstance(c.get("n"), int) and not isinstance(c.get("n"), bool) and c["n"] > 0:
-            counts[ck] = c["n"]
-        if isinstance(c.get("top"), int) and not isinstance(c.get("top"), bool) and c["top"] > 0:
-            tops[ck] = c["top"]
-    return full, counts, tops
-
-
-def active_meta(now_str, path=None):
-    """毎日の更新が sale.json を書き直すときに残す、5万本まで読んだ記録（キャンペーンのいちばん上の順位は、まだ期間中のものだけ）"""
-    full, _, tops = load_sale_meta(path)
-    return full, {k: t for k, t in tops.items() if sale_active(k[2], now_str)}
-
-
-def sale_full_reason(full, counts, tops, quick_keys, today_str, now_str, depth):
-    """上位1万本だけ読んだときに、続きから5万本まで読む理由（無ければ ""）。運営者の「日時のあるセールが分かったら、読み込みを短縮できないかな？」（2026-10-12）:
-    ・前に5万本まで読んだ記録が無い・SALE_FULL_EVERY_DAYS 日たった（本数のずれ・上位1万本に作品の無い新しいセールの見のがしを防ぐ）
-    ・そのとき数えたキャンペーンのどれかが、もう終わった（いちばん早く終わる日時 next_end をすぎた。終わる日時はAPIで分かるので、それまでは終わったセールは無い）
-    ・上位1万本に、数えていないキャンペーン（名前・始まり・終わり）がある
-    ・前は上位1万本に作品があったキャンペーンを、上位1万本で見かけなかった"""
-    if not full or not full.get("date"):
-        return "前に5万本まで読んだ記録が無い"
-    if (days_between(full["date"], today_str) or 0) >= SALE_FULL_EVERY_DAYS:
-        return f"前に5万本まで読んでから{SALE_FULL_EVERY_DAYS}日"
-    if full.get("next_end") and not sale_active(full["next_end"], now_str):
-        return f"{full['next_end']}に終わったセールがある"
-    fresh = sorted({k[0] for k in quick_keys if k not in counts})
-    if fresh:
-        return "新しいセールがある（" + "・".join(fresh[:3]) + "）"
-    gone = sorted({k[0] for k, n in counts.items() if tops.get(k, depth + 1) <= depth and k not in quick_keys})
-    if gone:
-        return "上位1万本で見かけなくなったセールがある（" + "・".join(gone[:3]) + "）"
-    return ""
-
-
 def load_sale_file(path=None):
     """sale.json → {cid: (キャンペーン, 価格, 定価)}。無ければ空。壊れていれば ValueError（上書きしない）"""
     raw = read_json_file(path or SALE_PATH)
@@ -1531,14 +1502,15 @@ def refresh_sales(now, call=None, sale_path=None, history_path=None, price_path=
     """日中のセールの入れかわりに合わせて、セール中の作品（sale.json）とセールの履歴だけを新しくする（--sales-only）。
     運営者の「FANZAの動画は、だいたい10時にいつもセールの更新が入る」（2026-10-10）。毎日の更新（0:05）だけだと、
     10時に始まったセールが、次の日の0時すぎまでサイトに出なかった（sale_history.json で、10時に始まるセールの first が次の日になっていた）。
-    ・人気順の上位 SALE_REFRESH_TOP_CALLS×100本（5万本＝APIの上限まで）と、新着の人気順の上位 SALE_REFRESH_NEW_CALLS×100本を読み直し、
-      見かけた作品はいまのセールにする（終わったセールは外す。時刻まで見る）
-    ・このサイトに無い作品も、特集ごとに人気の高い順に SALE_EXTRA_PER_CAMPAIGN 本まで "extra" に保存する（運営者の「日替わりセールはFANZAで51本なのに、
-      サイトは1本」。2026-10-10。日替わりセールの作品は、ふだんは人気の上位に入らない昔の作品で、このサイトの過去作品（上位1万本）に無かった）。
-      未成年を連想させる作品は入れない。特集ごとの本数（人気順の上位5万本のうち）も "n" に
+    ・発売日の期間で区切り（release_windows・SALE_WINDOW_SPANS。issue #323）、区切りごとに人気順の上から読む。新着の人気順の上位 SALE_REFRESH_NEW_CALLS×100本も読む。
+      見かけた作品はいまのセールにする（終わったセールは外す。時刻まで見る）。2026-12-12 までは、全体の人気順の上位5万本（APIの offset の上限が5千本になるため変えた）
+    ・このサイトに無い作品も、特集ごとに SALE_EXTRA_PER_CAMPAIGN 本まで "extra" に保存する（運営者の「日替わりセールはFANZAで51本なのに、
+      サイトは1本」。2026-10-10。日替わりセールの作品は、ふだんは人気の上位に入らない昔の作品で、このサイトの過去作品に無かった）。
+      全体の人気順位は分からないので、順位 r は過去作品の順位か「まだ分からない」の UNKNOWN_RANK。えらぶのは、順位・区切りの中の順位の高い順。
+      未成年を連想させる作品は入れない。特集ごとの本数（区切りごとの人気順で見かけたもの）も "n" に
     ・見かけなかった作品は、前のセールのうち、いまも期間中（終わりの時刻がまだ来ていない）のものだけ残す
     ・Gemini は使わない。ほかのデータには触らない（セールの履歴と、作品ごとの値段の記録 price_history.json だけは、sale.json を書いたときに足す）
-    → (保存したか, 要約の行)。上位を最後まで読めなかったとき・前のデータが壊れていたときは、保存しない"""
+    → (保存したか, 要約の行)。区切りのどれかを最後まで読めなかったとき・前のデータが壊れていたときは、保存しない"""
     call = call or call_item_list
     # 値段の記録は、sale.json と同じ場所に（ほかの場所の sale.json を読み直すとき＝テスト・probe_api.py は、本物の記録に書かない）
     price_path = price_path or (os.path.join(os.path.dirname(sale_path), "price_history.json") if sale_path else PRICE_HISTORY_PATH)
@@ -1548,28 +1520,27 @@ def refresh_sales(now, call=None, sale_path=None, history_path=None, price_path=
         old = load_sale_file(sale_path)
     except ValueError as e:
         return False, [f"- セールのデータを読めなかったので、保存しませんでした: {e}"]
-    old_full, old_counts, old_tops = load_sale_meta(sale_path)
-    old_extras, _ = load_sale_extras(sale_path)
     archive = load_archive()
     catalog = load_catalog(today_str)
     if catalog is None:
         return False, ["- 過去作品を読めなかったので、保存しませんでした"]
     site = set(archive) | set(catalog["items"])
+    known = {cid: v[0] for cid, v in catalog["ranks"].items()}  # 過去作品の人気順位（このサイトに無い作品の順位 r に。無ければ UNKNOWN_RANK）
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts"))
     import doujin_game as D  # 未成年を連想させる作品の見分け（タイトル・ジャンル・シリーズ・メーカー・レーベル・出演者）
     lte = iso(now.replace(hour=23, minute=59, second=59, microsecond=0))
-    seen, sales, candidates, counts, tops = set(), {}, {}, {}, {}
-    fails = 0
-    top = {"off": 1, "end": False}  # 人気順（全体）の読みかけの位置（上位1万本でやめたときに、続きから読めるように）
+    seen, sales, candidates, counts = set(), {}, {}, {}
+    fails = calls = 0
 
-    def read(extra, n_calls, ranked, pos_state=None):
-        """人気順の上から n_calls×100本まで（pos_state があれば、その続きから）。最後まで読めたか。ranked: 全体の人気順（このサイトに無い作品を集める・本数を数える）"""
-        nonlocal fails
-        state = pos_state if pos_state is not None else {"off": 1, "end": False}
-        while not state["end"] and state["off"] <= n_calls * CATALOG_PAGE and state["off"] <= CATALOG_MAX_OFFSET:
-            off = state["off"]
+    def read(extra, n_calls, ranked, win=0):
+        """人気順の上から n_calls×100本まで（offset は API_OFFSET_MAX まで）。最後まで読めたか。
+        ranked: 発売日の区切りの人気順（このサイトに無い作品を集める・本数を数える）。win: 区切りの番号（新しい順）"""
+        nonlocal fails, calls
+        off = 1
+        while off <= n_calls * CATALOG_PAGE and off <= API_OFFSET_MAX:
             if fails >= MAX_API_FAILS_IN_ROW:
                 return False
+            calls += 1
             try:
                 rows = call(dict({"sort": "rank", "hits": CATALOG_PAGE, "offset": off, "lte_date": lte}, **extra))
                 fails = 0
@@ -1591,62 +1562,34 @@ def refresh_sales(now, call=None, sale_path=None, history_path=None, price_path=
                 if ranked:
                     ck = camp_key(sale[0])
                     counts[ck] = counts.get(ck, 0) + 1
-                    tops[ck] = min(tops.get(ck, off + pos), off + pos)
                     if fresh["cid"] not in site and fresh["url"] and fresh["image_url"] and not D.blocked_reason(raw):
-                        candidates.setdefault(ck, []).append((fresh["cid"], (*sale, extra_info(fresh, off + pos))))
+                        r = known.get(fresh["cid"], UNKNOWN_RANK)
+                        candidates.setdefault(ck, []).append(((r, off + pos, win, fresh["cid"]), fresh["cid"], (*sale, extra_info(fresh, r))))
             if len(rows) < CATALOG_PAGE:
-                state["end"] = True
-            else:
-                state["off"] += CATALOG_PAGE
+                break
+            off += CATALOG_PAGE
         return True
 
-    # はじめは上位1万本だけ。セールの顔ぶれが、前に5万本まで読んだときと同じなら、そこでやめる（運営者の「日時のあるセールが分かったら、読み込みを短縮」。2026-10-12）
-    quick = min(SALE_QUICK_CALLS, SALE_REFRESH_TOP_CALLS)
-    if not read({}, quick, True, top):
-        return False, ["- 人気順を最後まで読めなかったので、保存しませんでした（前のまま）"]
-    why, mode = "", "全部"
-    if not top["end"] and quick < SALE_REFRESH_TOP_CALLS:
-        active_counts = {k: n for k, n in old_counts.items() if sale_active(k[2], now_str)}
-        why = sale_full_reason(old_full, active_counts, old_tops, set(counts), today_str, now_str, quick * CATALOG_PAGE)
-        if why:
-            if not read({}, SALE_REFRESH_TOP_CALLS, True, top):
-                return False, ["- 人気順を最後まで読めなかったので、保存しませんでした（前のまま）"]
-        else:
-            mode = "上位1万本だけ"
+    windows = release_windows(now, SALE_WINDOW_SPANS, SALE_WINDOW_OLDER_CALLS)
+    for win, (period, n_calls) in enumerate(windows):
+        if not read(period, n_calls, True, win):
+            return False, ["- 人気順を最後まで読めなかったので、保存しませんでした（前のまま）"]
     read({"gte_date": iso(now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=NEW_RANK_DAYS))}, SALE_REFRESH_NEW_CALLS, False)
     kept = 0
     for cid, value in old.items():
         if cid not in seen and cid not in sales and cid in site and sale_active(value[0]["end"], now_str):
             sales[cid] = value
             kept += 1
-    if mode == "全部":
-        extras = {cid: v for rows_ in candidates.values() for cid, v in rows_[:SALE_EXTRA_PER_CAMPAIGN]}
-        ends = sorted(k[2] for k in counts)
-        full = {"date": today_str, "next_end": ends[0] if ends else ""}
-    else:
-        # 本数・いちばん上の順位は、前に5万本まで読んだときのまま（上位1万本で数えた本数のほうが多ければ、そちら）。
-        # このサイトに無い作品は、上位1万本で見かけたもの（新しい順位）を先に、足りない分は前のデータから（このサイトに入った作品・終わった特集は外す）
-        active = {k: n for k, n in old_counts.items() if sale_active(k[2], now_str)}
-        counts = {k: max(n, counts.get(k, 0)) for k, n in active.items()}
-        tops = {k: min(t, tops.get(k, t)) for k, t in old_tops.items() if k in counts}
-        extras = {}
-        for ck in counts:
-            fresh_rows = candidates.get(ck, [])[:SALE_EXTRA_PER_CAMPAIGN]
-            have = {cid for cid, _ in fresh_rows}
-            rest = sorted(((cid, v) for cid, v in old_extras.items() if camp_key(v[0]) == ck and cid not in have and cid not in site),
-                          key=lambda kv: (kv[1][3]["r"], kv[0]))
-            for cid, v in (fresh_rows + rest)[:SALE_EXTRA_PER_CAMPAIGN]:
-                extras[cid] = v
-        full = old_full
-    text = dump_sale_file(sales, today_str, extras, counts, tops, full)
+    extras = {cid: v for rows_ in candidates.values() for _, cid, v in sorted(rows_, key=lambda t: t[0])[:SALE_EXTRA_PER_CAMPAIGN]}
+    text = dump_sale_file(sales, today_str, extras, counts)
     try:
         with open(sale_path, encoding="utf-8") as f:
             same = f.read() == text
     except OSError:
         same = False
     camps = sorted({k[0] for k in counts} | {v[0]["title"] for v in sales.values()})
-    how = f"（顔ぶれが前と同じなので上位1万本だけ。本数は{full.get('date', '')}に5万本まで数えたもの）" if mode != "全部" else (f"（5万本まで読んだ理由: {why}）" if why else "")
-    lines = [f"- 読み直した作品 {len(seen)}本{how}・セール中（このサイトの作品） {len(sales)}本（前のデータから残した {kept}本）・このサイトに無い作品 {len(extras)}本・特集 {len(camps)}件"]
+    lines = [f"- 読み直した作品 {len(seen)}本（発売日の区切り {len(windows)}つ・一覧を{calls}回）・セール中（このサイトの作品） {len(sales)}本"
+             f"（前のデータから残した {kept}本）・このサイトに無い作品 {len(extras)}本・特集 {len(camps)}件"]
     if same:
         return False, lines + ["- 変わりなし（保存しません）"]
     with open(sale_path + ".tmp", "w", encoding="utf-8") as f:
@@ -1787,7 +1730,7 @@ def merge_price_history(history, rows, today_str):
     """前の値段の記録 {since, updated, items}（無ければ None）と、今日見かけたセール中の作品 {cid: (定価, 価格, キャンペーンの始まりの日)} → 新しい記録。
     ・はじめて見かけた作品は、回数1・今のセールが始まった日＝今日
     ・セールに入った回数は、見かけない日をはさんで、また見かけたら +1（同じ日に何回読んでも1回。続けて見かけている間は同じ回）。
-      ただし、今日のキャンペーンが、前に見かけた日より前から始まっていれば、同じセールの続き（日中の読み直しは、ふだんは人気の上位1万本だけ読むので、
+      ただし、今日のキャンペーンが、前に見かけた日より前から始まっていれば、同じセールの続き（日中の読み直しは、発売日の区切りごとに人気の上のほうだけ読むので、
       それより下の作品は、セール中でも見かけない日がある。それを別の回に数えない）
     ・いちばん安い値段は、それより安くなった日に新しくする（同じ値段なら、はじめての日のまま）。定価は、いつも今日の定価に
     ・最後に見かけてから PRICE_HISTORY_DAYS 日をこえた作品は消す。since（記録を始めた日）は、はじめて作った日のまま"""
@@ -1872,7 +1815,7 @@ def load_catalog(today_str):
     except ValueError:
         popular = None  # 人気順のファイルは、毎日まるごと作り直すので、壊れていても読み直さずに作り直す
     popular = popular if isinstance(popular, dict) else {}
-    rank_map = lambda d: {str(c): v for c, v in (d.items() if isinstance(d, dict) else []) if isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= CATALOG_MAX_OFFSET}
+    rank_map = lambda d: {str(c): v for c, v in (d.items() if isinstance(d, dict) else []) if isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= UNKNOWN_RANK}
     state["popular_all"] = rank_map(popular.get("all"))
     # 前の日の新着の人気順（「急上昇」を見つける用）。同じ日に2回動いたときは、前の日のものをそのまま残す
     if day_key(popular.get("date")) == today_str:
@@ -1885,11 +1828,11 @@ def load_catalog(today_str):
         cur, cycle = int(head.get("cursor", 0)), int(head.get("cycle", 1))
     except (TypeError, ValueError):
         cur, cycle = 0, 1
-    state["cursor"] = cur if 1 <= cur <= CATALOG_MAX_OFFSET else 0  # 0 なら、上位の下（walk_start）から
+    state["cursor"] = cur if 1 <= cur <= CATALOG_LIMIT else 0  # 0 なら、上位の下（walk_start）から
     state["cycle"] = cycle if cycle >= 1 else 1
     state["cycle_done"] = day_key(head.get("cycle_done"))
     for cid, val in (ranks.items() if isinstance(ranks, dict) else []):
-        if isinstance(val, list) and len(val) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in val) and 1 <= val[0] <= CATALOG_MAX_OFFSET and val[1] >= 1:
+        if isinstance(val, list) and len(val) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in val) and 1 <= val[0] <= UNKNOWN_RANK and val[1] >= 1:
             state["ranks"][str(cid)] = [val[0], min(val[1], state["cycle"])]
     if not os.path.isdir(CATALOG_DIR):
         return state
@@ -1911,7 +1854,7 @@ def load_catalog(today_str):
                 state["items"].setdefault(item["cid"], item)
     # 順位の無い作品（順位のファイルより前に集めた作品など）は、いまの一回りで見かけたものとして数える（すぐには外さない）
     for cid in state["items"]:
-        state["ranks"].setdefault(cid, [CATALOG_MAX_OFFSET, state["cycle"]])
+        state["ranks"].setdefault(cid, [UNKNOWN_RANK, state["cycle"]])
     for cid in [c for c in state["ranks"] if c not in state["items"]]:
         del state["ranks"][cid]
     return state
@@ -1950,11 +1893,10 @@ def save_catalog(state):
             f.write(text)
         os.replace(POPULARITY_PATH + ".tmp", POPULARITY_PATH)
     if "sales" in state:
-        # このサイトに無いセール中の作品（日中のセールの読み直しが、人気順の上位5万本から集めたもの）は、まだ期間中なら残す
+        # このサイトに無いセール中の作品（日中のセールの読み直しが、発売日の区切りごとの人気順から集めたもの）は、まだ期間中なら残す
         now_str = datetime.now(JST).strftime("%Y-%m-%d %H:%M")
         extras, counts = active_extras(now_str, set(state["items"]) | set(state.get("archive_cids", ())))
-        full, tops = active_meta(now_str)  # 5万本まで読んだ記録も残す（日中の読み直しが、上位1万本だけで済ませるかを決めるのに使う）
-        text = dump_sale_file(state["sales"], state.get("sales_date", ""), extras, counts, tops, full)
+        text = dump_sale_file(state["sales"], state.get("sales_date", ""), extras, counts)
         with open(SALE_PATH + ".tmp", "w", encoding="utf-8") as f:
             f.write(text)
         os.replace(SALE_PATH + ".tmp", SALE_PATH)
@@ -1980,7 +1922,7 @@ def clean_rank_list(values, limit):
     """人気の動きの順位の並び（1日1つ。順位は1〜50000、圏外は0、取れなかった日は null）を整える"""
     out = []
     for v in (values if isinstance(values, list) else [])[:limit]:
-        out.append(v if v is None or (isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= CATALOG_MAX_OFFSET) else None)
+        out.append(v if v is None or (isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= UNKNOWN_RANK) else None)
     return out
 
 
@@ -2055,14 +1997,23 @@ def update_rank_history(rank_today, keep):
     return {"tracked": len(hist["items"]), "removed": removed, "new_ok": rank_today.get("new") is not None, "all_ok": rank_today.get("all") is not None}
 
 
+def frozen_rank(rank):
+    """順位が止まった作品か: 最後に見かけた順位が、いまの深さ（CATALOG_LIMIT）より下（「まだ分からない」の UNKNOWN_RANK はのぞく）。
+    APIの offset の上限（API_OFFSET_MAX）より下は一覧で見かけられないので、順位は最後に見た順位のまま止まる（issue #322）"""
+    return CATALOG_LIMIT < rank < UNKNOWN_RANK
+
+
 def prune_catalog(state, keep=frozenset()):
     """一回りが終わったときに呼ぶ。2回続けて一回りで見かけなかった作品（人気の上位 CATALOG_LIMIT 本から外れた作品）を外し、外した本数を返す。
     1回だけ見かけなかった作品は外さない（順位が毎日少しずつ入れ替わるので、続きから取るあいだに取りこぼすことがあるため）。
     Claude がコメントを書いた作品は外さない（作品ページとコメントがあるので、コレクションに残す）。
-    keep（読み物の厳選の5本の cid。2026-12-07 #314）に入っている作品も外さない（読み物の記事から作品が消えないように）"""
+    keep（読み物の厳選の5本の cid。2026-12-07 #314）に入っている作品も外さない（読み物の記事から作品が消えないように）。
+    最後に見かけた順位が、いまの深さ（CATALOG_LIMIT）より下の作品も外さない（frozen_rank。APIの offset の上限が5千になって、
+    前に集めた人気の5,001〜1万位の作品は、もう一覧で見かけられない。運営者の判断で残す・作品ページも残す。2026-12-12 issue #322）"""
     done = state["cycle"]  # 終わった一回りの番号
     seen = lambda cid: state["ranks"].get(cid, [0, done])[1]  # noqa: E731  最後に見かけた一回り
-    gone = [cid for cid, item in state["items"].items() if seen(cid) < done - 1 and item.get("comment_kind") != "claude" and cid not in keep]
+    gone = [cid for cid, item in state["items"].items() if seen(cid) < done - 1 and item.get("comment_kind") != "claude" and cid not in keep
+            and not frozen_rank(state["ranks"].get(cid, [UNKNOWN_RANK])[0])]
     # 一度に外れるのは、ふつうは少し（順位の入れ替わりで、上位から外れた分だけ）。多すぎるときは、APIの答えがおかしかったものとして外さない。
     # 数えるのは、この一回りで新しく外れる作品（前の前の一回りまでは見かけていた作品）だけ。それより前から見かけていない作品は、
     # 前の一回りで外れているはずだった分なので、数に入れずに外す（2026-10-19。前は全部を数えていたので、外れるはずの作品がたまって
@@ -2070,7 +2021,7 @@ def prune_catalog(state, keep=frozenset()):
     # また、最後に見かけた順位が、いまの深さ（CATALOG_LIMIT）より下の作品は、深さを浅くしたこと（2026-10-09 に1.5万本→1万本）で
     # 見かけなくなっただけなので、この数には入れない
     fresh = [cid for cid in gone if seen(cid) == done - 2]
-    beyond = sum(1 for cid in fresh if state["ranks"].get(cid, [CATALOG_MAX_OFFSET])[0] > CATALOG_LIMIT)
+    beyond = sum(1 for cid in fresh if state["ranks"].get(cid, [UNKNOWN_RANK])[0] > CATALOG_LIMIT)
     if len(fresh) - beyond > len(state["items"]) * CATALOG_PRUNE_MAX_SHARE:
         gone = [cid for cid in gone if seen(cid) < done - 2]  # 新しく外れる分は残す。前から見かけていない分だけ外す
         print(f"  ⚠️ 人気の上位から新しく外れた作品が多すぎます（{len(fresh)}本 / {len(state['items'])}本）。念のため、今回はその分を外しません（前から見かけていない{len(gone)}本だけ外します）")
@@ -2127,7 +2078,7 @@ def refetch_picks(state, archive, picks, today_str, limit=None):
             item = catalog_item(fresh)
         if item:
             items[cid] = item
-            ranks.setdefault(cid, [CATALOG_MAX_OFFSET, state["cycle"]])
+            ranks.setdefault(cid, [UNKNOWN_RANK, state["cycle"]])
             stats["added"] += 1
         else:
             stats["missing"].append((slug, cid))
@@ -2170,7 +2121,7 @@ def update_catalog(state, archive, today, top_calls=None, calls=None, new_calls=
             seen_now[cid] = min(rank_all, seen_now.get(cid, rank_all))
             ranks[cid] = [seen_now[cid], state["cycle"]]  # その日の順位（1から）と、見かけた一回り
         else:
-            ranks[cid] = [ranks.get(cid, [CATALOG_MAX_OFFSET])[0], state["cycle"]]  # 全体の順位は分からないまま。見かけた一回りだけ進める
+            ranks[cid] = [ranks.get(cid, [UNKNOWN_RANK])[0], state["cycle"]]  # 全体の順位は分からないまま。見かけた一回りだけ進める
         old = items.get(cid)
         if old is None:
             fresh["updated"] = today_str
@@ -2232,6 +2183,7 @@ def update_catalog(state, archive, today, top_calls=None, calls=None, new_calls=
     new_extra = {"gte_date": iso(today - timedelta(days=NEW_RANK_DAYS))}
     off = 1
     new_full = False  # 新着の人気順を最後まで取れた（人気の動きに使う。途中で失敗した日は「分からない」にする）
+    new_calls = min(new_calls, API_OFFSET_MAX // CATALOG_PAGE)
     while new_calls > 0 and off <= new_calls * CATALOG_PAGE and fails < MAX_API_FAILS_IN_ROW:
         got = fetch(off, new_extra)
         if got is None:
@@ -2402,6 +2354,28 @@ def run_stage(name, func):
 
 def iso(dt):
     return dt.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def add_months(dt, n):
+    """月の1日の日時 dt から n か月あと（n が負なら前）の1日"""
+    y, m = divmod(dt.year * 12 + dt.month - 1 + n, 12)
+    return dt.replace(year=y, month=m + 1, day=1)
+
+
+def release_windows(now, spans, older_calls):
+    """発売日の期間の区切り（issue #323）→ [({"gte_date", "lte_date"}, 読む回数)]（新しい順）。
+    今月の1日から過去へ、spans の (月数, 回数) ずつ区切り、最後はそれより前の全部（gte_date なし・older_calls 回）。いちばん新しい区切りの終わりは今日の 23:59:59。
+    APIの offset の上限（API_OFFSET_MAX）は1つの検索の条件ごとなので、区切りごとに上位5千本まで読める"""
+    today_end = now.replace(hour=23, minute=59, second=59, microsecond=0)
+    hi = add_months(now.replace(day=1, hour=0, minute=0, second=0, microsecond=0), 1)  # 区切りの終わり（この日時の前まで）
+    out = []
+    for months, calls in spans:
+        lo = add_months(hi, -months)
+        out.append(({"gte_date": iso(lo), "lte_date": iso(min(today_end, hi - timedelta(seconds=1)))}, calls))
+        hi = lo
+    if older_calls:
+        out.append(({"lte_date": iso(min(today_end, hi - timedelta(seconds=1)))}, older_calls))
+    return out
 
 
 def write_step_summary(lines):

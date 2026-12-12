@@ -80,6 +80,12 @@ check("100本ずつ3回で250本", n == 3 and len(got) == 250 and calls == [1, 1
 calls.clear()
 got, n = H.fetch_all(1, 2, call=fake_call)
 check("予算が足りないときは、本数だけ見て次に回す", got is None and n == 1 and calls == [1])
+_deep = []
+def _deep_call(endpoint, params):
+    _deep.append(params["offset"])
+    return {"total_count": 12000, "items": []}
+_g, _n = H.fetch_all(1, 100, call=_deep_call)
+check("APIの offset の上限（5,000。issue #322）より後ろは読まない（12,000本の人でも offset は4,901まで・50回）", max(_deep) == 4901 and _n == 50 and H.OFFSET_MAX == 5000, (max(_deep), _n))
 
 with tempfile.TemporaryDirectory() as d:
     H.PATH = os.path.join(d, "actress_history.json")
