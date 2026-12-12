@@ -67,7 +67,7 @@ def genre_ids(call, floor_id=VIDEO_FLOOR_ID):
             total = int(res.get("total_count"))
         except (TypeError, ValueError):
             total = 0
-        if not rows or off > total:
+        if not rows or off > total or off > G.API_OFFSET_MAX:  # APIの offset の上限（issue #322）
             break
         time.sleep(G.DMM_INTERVAL_SEC)
     return out

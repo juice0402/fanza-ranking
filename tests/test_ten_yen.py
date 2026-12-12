@@ -176,6 +176,15 @@ check("10円がはじまる位置は二分探索で（1本ずつ・20回まで�
       and pages == list(range(pages[0], pages[-1] + 1, 100)), (len(probes), start, pages))
 check("位置を探す途中で読めなければ「最後まで読めなかった」", not T.fetch_floor("doujin", FakeAPI({**LISTS, ("digital_doujin", "-price"): cheap_doujin}, fail={("digital_doujin", "-price")}), NOW)[1])
 check("先頭から10円以上なら、探さない（位置は1）", T.ten_yen_start({"service": "digital", "floor": "videoa"}, FakeAPI(LISTS)) == 1)
+# APIの offset の上限（5,000。2026-12-21〜。issue #322）: 10円より安い作品が5,000本より多くても、上位5,000本の中だけを見て止まらない
+deep_cheap = [floor(300000 + i, price="5", list_price="110") for i in range(8000)] + [floor(310000 + i, price="770", list_price="1100") for i in range(200)]
+api_deep = FakeAPI({("digital_doujin", "-price"): deep_cheap})
+start_deep = T.ten_yen_start({"service": "doujin", "floor": "digital_doujin"}, api_deep)
+rows_deep = []
+ok_deep = T.scan_cheap({"service": "doujin", "floor": "digital_doujin"}, api_deep, lambda raw: None, rows_deep, set(), NOW.strftime("%Y-%m-%d"))
+_deep_offs = [int(c["offset"]) for c in api_deep.calls]
+check("安い順の二分探索と読み込みは、上位5,000本の中だけ（offset は5,000まで）・止まらずに読めた扱い",
+      T.OFFSET_MAX == 5000 and start_deep == 5001 and ok_deep and max(_deep_offs) <= 5000 and 4901 in _deep_offs, (start_deep, max(_deep_offs)))
 
 print("\n■ ほかの売り場も（運営者の希望「同人以外の、ゲームとか動画とか、ほかの売り場の10円セールも逃さず」）")
 check("集める売り場: 動画・同人・ゲーム・アニメ・素人・成人映画・コミック・写真集（VR見放題は月額なので入れない）",

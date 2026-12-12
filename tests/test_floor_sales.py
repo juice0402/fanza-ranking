@@ -1,5 +1,7 @@
 """売り場のセール（キャンペーン）ごとの本数と対象作品を集める道具（scripts/floor_sales.py）のテスト。実行: python3 tests/test_floor_sales.py
 （ネットには出ない。APIの答えは、作った作品で差し替える。名前・タイトルは、どれも作ったもの）"""
+import contextlib
+import io
 import json
 import os
 import re
@@ -119,7 +121,12 @@ check("キャンペーンのページに並べる本数（FLOOR_SALE_PAGE_LIST�
       f"FLOOR_SALE_PAGE_LIST = {S.EXTRA_PER_CAMPAIGN};" in floors_js)
 js_camp = re.findall(r"(\w+): \{ key: '\w+'[^\n]*campaigns: true", floors_js)
 check("lib/floors.js の FLOORS の campaigns と、同じ売り場", sorted(js_camp) == sorted(S.KEYS), js_camp)
-check("はじめに読む回数: 素人は上位1万本・アニメと成人映画（全部で4千・6千本ほど）は上位1千本", S.quick_calls("amateur") == 100 and S.quick_calls("anime") == 10 and S.quick_calls("cinema") == 10)
+check("はじめに読む回数: 素人は上位5千本（APIの offset の上限。2026-12-12 issue #322。前は1万本）・アニメと成人映画（全部で4千・6千本ほど）は上位1千本", S.quick_calls("amateur") == 50 and S.quick_calls("anime") == 10 and S.quick_calls("cinema") == 10)
+
+with contextlib.redirect_stdout(io.StringIO()):
+    _cap = run([raw(n, HOIHOI) for n in range(1, 9001)], calls=500, quick=500)
+check("APIの offset の上限（5,000）まで読んだら、そこでやめる（多く頼んでも50回まで・最後まで読めた扱いで保存する。issue #322）",
+      LAST["calls"] == 50 and _cap[0] and _cap[2]["amateur"]["campaigns"], (LAST["calls"], _cap[1]))
 
 print("■ キャンペーンごとの本数と、このサイトに無い作品")
 rows = [raw(n, HOIHOI if n % 2 else (DAILY if n % 5 == 0 else None)) for n in range(1, 251)]
