@@ -33,12 +33,14 @@ DATA_DIR = os.path.join(ROOT, "site", "src", "data")
 #   ブックスはAPIにキャンペーンが出ない・VR見放題は月額なので無し＝probe_api.py の 18）・
 # campaign_quick: はじめに読む回数（顔ぶれが前と同じなら、ここでやめる。無ければ floor_sales.py の QUICK_CALLS＝上位1万本。アニメ・成人映画は全部で4千・6千本ほどなので上位1千本）
 # 同人・素人は各3,000本に（運営者「同人とか素人も人気コンテンツってこともわかった」。2026-10-28 #190）。10/29 の本物の割合（同人は上位2,100本で1,000本・
-#   素人は1,900本で1,000本）から、3,000本には6,300本・5,700本ほど読むので、1日 80回まで（1回の更新で数分ふえるだけ。分けない）
+#   素人は1,900本で1,000本）から、3,000本には6,300本・5,700本ほど読むので、1日 80回まで（1回の更新で数分ふえるだけ。分けない）。
+#   2026-12-12 に、APIの offset の上限（get_new_releases.API_OFFSET_MAX＝5,000。12/21〜）に合わせて、max_calls・campaign_calls は50回（5,000本）までにした（issue #322。
+#   3,000本にとどかない日もある。前に5,001位より下で見かけた作品は、doujin_game.merge が外さない）
 # samples: サンプル画像の枚数（None は FANZA が出している枚数ぶん全部。2026-11-06 #235 運営者「全てちゃんと掲載してほしい」。前は同人6枚・ほか8枚。
 #   0 はサンプル画像を持たない＝コミック・写真集）
 FLOORS = {
     "doujin": {
-        "label": "FANZA同人", "service": "doujin", "floor": "digital_doujin", "floor_id": 81, "target": 3000, "max_calls": 80, "upcoming": 0,
+        "label": "FANZA同人", "service": "doujin", "floor": "digital_doujin", "floor_id": 81, "target": 3000, "max_calls": 50, "upcoming": 0,
         "env": "DOUJIN_PATH", "file": "doujin.json", "samples": None,
     },
     "game": {
@@ -47,18 +49,18 @@ FLOORS = {
     },
     "anime": {
         "label": "FANZAアニメ", "service": "digital", "floor": "anime", "floor_id": 46, "target": 100, "max_calls": 8, "upcoming": 12, "duration": True,
-        "campaign_calls": 100, "campaign_quick": 10,
+        "campaign_calls": 50, "campaign_quick": 10,
         "env": "ANIME_PATH", "file": "anime.json", "samples": None,
     },
     # 素人は 1,000本（運営者の希望「素人のページを1,000本ほどに拡充」。2026-10-12。未成年を連想させる作品を外すと、1,000本目は人気順の約1,800本目＝probe_api.py の 17）
     "amateur": {
-        "label": "FANZA素人", "service": "digital", "floor": "videoc", "floor_id": 44, "target": 3000, "max_calls": 80, "upcoming": 0, "duration": True,
-        "campaign_calls": 500,
+        "label": "FANZA素人", "service": "digital", "floor": "videoc", "floor_id": 44, "target": 3000, "max_calls": 50, "upcoming": 0, "duration": True,
+        "campaign_calls": 50,
         "env": "AMATEUR_PATH", "file": "amateur.json", "samples": None,
     },
     "cinema": {
         "label": "FANZA成人映画", "service": "digital", "floor": "nikkatsu", "floor_id": 45, "target": 100, "max_calls": 6, "upcoming": 0, "duration": True,
-        "campaign_calls": 100, "campaign_quick": 10,
+        "campaign_calls": 50, "campaign_quick": 10,
         "env": "CINEMA_PATH", "file": "cinema.json", "samples": None,
     },
     "comic": {

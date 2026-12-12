@@ -84,6 +84,7 @@ def probe_ten_yen():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import ten_yen as T
     import doujin_game as D
+    import get_new_releases as G
     try:
         have = json.load(open(T.PATH, encoding="utf-8"))
     except (OSError, ValueError):
@@ -109,7 +110,7 @@ def probe_ten_yen():
             say(f"- ❌ {e}")
             continue
         total = int(first.get("total_count") or 0)
-        top = min(total, 50000)
+        top = min(total, G.API_OFFSET_MAX)  # APIの offset の上限（issue #322）
         price = lambda raw: T.price_pair(raw)[0]  # noqa: E731
         p1 = price((first.get("items") or [{}])[0])
         say(f"- 全体 {total}本・先頭の価格 {p1}")
@@ -240,7 +241,7 @@ def probe_daily_sale():
     lte = now.strftime("%Y-%m-%dT23:59:59")
     camps, daily, calls, fails, total, t0 = Counter(), [], 0, 0, None, time.time()
     off = 1
-    while off <= 50000 and fails < 3:
+    while off <= G.API_OFFSET_MAX and fails < 3:
         time.sleep(0.25)
         res, err = call("ItemList", {"site": "FANZA", "service": "digital", "floor": "videoa", "sort": "rank", "hits": 100, "offset": off, "lte_date": lte})
         calls += 1
@@ -377,9 +378,10 @@ def probe_floor_campaigns():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import doujin_game as D
     import floor_data as F
+    import get_new_releases as G
     now = datetime.now(JST)
     lte = now.strftime("%Y-%m-%dT23:59:59")
-    limits = {"amateur": 50000, "anime": 50000, "cinema": 50000, "comic": 5000, "photo": 5000, "doujin": 5000}
+    limits = {k: G.API_OFFSET_MAX for k in ("amateur", "anime", "cinema", "comic", "photo", "doujin")}  # APIの offset の上限まで（issue #322）
     for key, limit in limits.items():
         conf = F.FLOORS[key]
         say(f"## 18) {conf['label']}のセール（人気順の上位{limit}本まで・{now.strftime('%H:%M')}の時点）")
@@ -439,10 +441,10 @@ def probe_limited_sale():
     import get_new_releases as G
     now = datetime.now(JST)
     lte = now.strftime("%Y-%m-%dT23:59:59")
-    say(f"## 19) 素人の期間限定セール（{now.strftime('%H:%M')}の時点・人気順の上位5万本）")
+    say(f"## 19) 素人の期間限定セール（{now.strftime('%H:%M')}の時点・人気順の上位{G.API_OFFSET_MAX}本）")
     camps, tags, nocamp_n, samples_tag, samples_nocamp, scanned, calls, fails, off, t0 = Counter(), Counter(), 0, [], [], 0, 0, 0, 1, time.time()
     deliv = Counter()
-    while off <= 50000 and fails < 3:
+    while off <= G.API_OFFSET_MAX and fails < 3:
         time.sleep(0.2)
         res, err = call("ItemList", {"site": "FANZA", "service": "digital", "floor": "videoc", "sort": "rank", "hits": 100, "offset": off, "lte_date": lte})
         calls += 1
@@ -831,7 +833,7 @@ def main():
 
     say("\n## 0) 過去作品の集め方（人気順・発売済みだけ・offset で続きから）")
     lte = today.replace(hour=23, minute=59, second=59).strftime(fmt)
-    for off in (1, 101, 25001, 49901, 50001):
+    for off in (1, 101, 2501, 4901):  # APIの offset の上限（G.API_OFFSET_MAX）をこえる位置は呼ばない（issue #322）
         res, err = call("ItemList", dict(base, sort="rank", hits=100, offset=off, lte_date=lte))
         if err:
             say(f"- offset={off}: ❌ {err}")

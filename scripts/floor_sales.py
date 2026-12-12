@@ -42,7 +42,7 @@ import floor_history as H  # noqa: E402
 
 PAGE = 100  # 1回の本数（APIの上限）
 EXTRA_PER_CAMPAIGN = 60  # このサイトに無い作品を、キャンペーンごとにこの本数まで（キャンペーンのページに並べる本数＝lib/floors.js の FLOOR_SALE_PAGE_LIST）
-QUICK_CALLS = 100  # はじめに読む回数（上位1万本）。セールの顔ぶれが前と同じなら、ここでやめる（運営者の「先に終わったかどうかを見れば」。2026-10-12）
+QUICK_CALLS = 50  # はじめに読む回数（上位5千本＝APIの offset の上限。2026-12-12 issue #322。前は上位1万本）。セールの顔ぶれが前と同じなら、ここでやめる（運営者の「先に終わったかどうかを見れば」。2026-10-12）
 FULL_EVERY_DAYS = 3  # 顔ぶれが同じでも、この日数ごとに5万本まで読み直す（本数がずれないように・上位1万本に作品の無い新しいセールを見のがさないように）
 TITLE_MAX = 40  # キャンペーンの名前の長さ（売り場のデータの campaign と同じ。scripts/doujin_game.py の parse_floor_item）
 ROW_KEYS = ("cid", "title", "url", "image_url", "date", "maker", "maker_id", "actress", "genres")
@@ -63,7 +63,7 @@ def read(key, now, site, state, until, call=None):
     base = {"site": "FANZA", "service": conf["service"], "floor": conf["floor"], "sort": "rank", "hits": PAGE,
             "lte_date": G.iso(now.replace(hour=23, minute=59, second=59, microsecond=0))}
     camps, counts, extra, seen = state["camps"], state["counts"], state["extra"], state["seen"]
-    while not state["end"] and state["calls"] < until and state["off"] <= G.CATALOG_MAX_OFFSET:
+    while not state["end"] and state["calls"] < until and state["off"] <= G.API_OFFSET_MAX:
         if state["fails"] >= G.MAX_API_FAILS_IN_ROW:
             break
         state["calls"] += 1

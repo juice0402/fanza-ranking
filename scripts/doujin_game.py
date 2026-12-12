@@ -178,7 +178,7 @@ def scan(key, today, call=None):
     picked, seen = [], set()
     stats = {"calls": 0, "scanned": 0, "skipped": 0, "complete": False, "fails": 0}
     off, fails, ended = 1, 0, False
-    while len(picked) < conf["target"] and stats["calls"] < conf["max_calls"] and fails < G.MAX_API_FAILS_IN_ROW:
+    while len(picked) < conf["target"] and stats["calls"] < conf["max_calls"] and fails < G.MAX_API_FAILS_IN_ROW and off <= G.API_OFFSET_MAX:
         stats["calls"] += 1
         try:
             rows = call("ItemList", dict(base, offset=off, lte_date=lte)).get("items") or []
@@ -200,7 +200,7 @@ def scan(key, today, call=None):
                 seen.add(item["cid"])
                 item["rank"] = off + pos
                 picked.append(item)
-        if len(rows) < PAGE:
+        if len(rows) < PAGE or off + PAGE > G.API_OFFSET_MAX:  # 一覧の終わりか、APIの offset の上限（5,000本。issue #322）
             ended = True
             break
         off += PAGE
@@ -231,7 +231,8 @@ def merge(old, picked, stats, today_str):
     ・前からある作品は、コメントと updated を引き継ぎ、ほかの項目は今日の内容にする
     ・新しい作品は comment_kind "none"・updated は今日
     ・今日の上位に無い前の作品は外す。ただし Claude がコメントを書いた作品は残す（順位は無し）
-    ・最後まで読めなかった日・そろった本数が前の半分より少ない日は、前の作品を外さない（順位も前のまま）"""
+    ・最後まで読めなかった日・そろった本数が前の半分より少ない日は、前の作品を外さない（順位も前のまま）
+    ・前の順位が APIの offset の上限（G.API_OFFSET_MAX）より下の作品は、もう一覧で見かけられないので外さない（順位は前のまま止まる。issue #322）"""
     old = old or {"items": {}, "ranks": {}}
     items, ranks = {}, {}
     for fresh in picked:
@@ -251,7 +252,7 @@ def merge(old, picked, stats, today_str):
     for cid, prev in old["items"].items():
         if cid in items:
             continue
-        if not trust:
+        if not trust or (old["ranks"].get(cid) or 0) > G.API_OFFSET_MAX:
             items[cid] = prev
             if cid in old["ranks"]:
                 ranks[cid] = old["ranks"][cid]
