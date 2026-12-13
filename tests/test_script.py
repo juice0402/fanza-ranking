@@ -1177,6 +1177,9 @@ d_path = write_archive(d_dir, json.load(open(SAVED_DATA, encoding="utf-8")))
 dir_file = os.path.join(d_dir, "actress_directory.json")
 env_d = Env()
 m_d = load_module(d_path, directory_calls=3)
+# 一覧のしくみ（続きから・一回り・外す）は、絞り込み3つの小さな形で試す（本物の分け方 DIRECTORY_FILTERS は、下の「APIの offset の上限」で試す）
+DIR3 = ({"gte_bust": 1}, {"gte_height": 1}, {"gte_birthday": "1900-01-01"})
+m_d.DIRECTORY_FILTERS = DIR3
 code_d, out_d = run_main_capture(m_d, env_d)
 listing = [q for ep, q in env_d.queries if ep == "ActressSearch" and "offset" in q]
 check("正常終了(0)・一覧は、決めた回数（3回）だけ取りに行く", code_d == 0 and len(listing) == 3, (code_d, len(listing)))
@@ -1189,10 +1192,11 @@ check("名簿の1行: 決めた項目だけ（id・名前・読み・顔写真�
       all(_base_keys <= set(r) <= _base_keys | {"blood_type", "prefectures", "hobby"} and r["seen"] == TODAY_STR for r in dj["rows"])
       and "http" not in open(dir_file, encoding="utf-8").read())
 check("顔写真は、FANZAの画像のファイル名だけ（a100001 など）", dj["rows"][0]["img"] == "a" + dj["rows"][0]["id"], dj["rows"][0])
-check("バストの一覧を最後まで取ったら、次の絞り込み（身長あり）の1人目へ進む", dj["cursor"] == {"filter": 1, "offset": 1} and dj["cycle_done"] == "", dj["cursor"])
+check("バストの一覧を最後まで取ったら、次の絞り込み（身長あり）の1人目へ進む", dj["cursor"] == {"filter": 1, "offset": 1, "split": m_d.DIRECTORY_SPLIT} and dj["cycle_done"] == "", dj["cursor"])
 check("名簿のファイルは、1人1行（毎日の差分が、変わった人だけになるように）", open(dir_file, encoding="utf-8").read().count("\n") == len(ids) + 2)
 env_d2 = Env()
 m_d2 = load_module(d_path, directory_calls=5)
+m_d2.DIRECTORY_FILTERS = DIR3
 run_main_capture(m_d2, env_d2)
 dj2 = json.load(open(dir_file, encoding="utf-8"))
 listing2 = [q for ep, q in env_d2.queries if ep == "ActressSearch" and "offset" in q]
@@ -1202,14 +1206,16 @@ check("一回りしたら、その日を cycle_done に。重なる人（バス�
 open(dir_file, "w", encoding="utf-8").write("{broken")
 env_d3 = Env()
 m_d3 = load_module(d_path, directory_calls=3)
+m_d3.DIRECTORY_FILTERS = DIR3
 code_d3, out_d3 = run_main_capture(m_d3, env_d3)
 check("名簿が壊れていたら、名簿の更新だけやめる（ほかの更新は続ける・ファイルは上書きしない・一覧も取りに行かない）", code_d3 == 0 and open(dir_file, encoding="utf-8").read() == "{broken" and not any(ep == "ActressSearch" and "offset" in q for ep, q in env_d3.queries), out_d3[-200:])
 os.remove(dir_file)
 env_d4 = Env()
 env_d4.directory_fail = True
 m_d4 = load_module(d_path, directory_calls=10)
+m_d4.DIRECTORY_FILTERS = DIR3
 code_d4, out_d4 = run_main_capture(m_d4, env_d4)
-check("一覧の取得が続けて失敗したら、その回はやめる（3回まで。1回につき3回まで試すので、問い合わせは9回）・ほかの更新は続ける・続きの位置は進めない", code_d4 == 0 and sum(1 for ep, q in env_d4.queries if ep == "ActressSearch" and "offset" in q) == 9 and json.load(open(dir_file, encoding="utf-8"))["cursor"] == {"filter": 0, "offset": 1}, out_d4[-300:])
+check("一覧の取得が続けて失敗したら、その回はやめる（3回まで。1回につき3回まで試すので、問い合わせは9回）・ほかの更新は続ける・続きの位置は進めない", code_d4 == 0 and sum(1 for ep, q in env_d4.queries if ep == "ActressSearch" and "offset" in q) == 9 and json.load(open(dir_file, encoding="utf-8"))["cursor"] == {"filter": 0, "offset": 1, "split": m_d4.DIRECTORY_SPLIT}, out_d4[-300:])
 row_ok = m_d4.directory_row({"id": "123", "name": "テスト", "ruby": "てすと", "bust": "86", "height": "abc", "birthday": "1700-01-01", "blood_type": "A", "imageURL": {"small": "http://pics.dmm.co.jp/mono/actjpgs/thumbnail/test_a.jpg"}}, TODAY_STR)
 check("名簿の1行: 変な値（数字でない身長・ありえない生年月日）は捨てる。http の画像も、ファイル名だけ取り出す。血液型など、入っているものだけ足す", row_ok == {"id": "123", "name": "テスト", "ruby": "てすと", "img": "test_a", "bust": 86, "cup": "", "waist": None, "hip": None, "height": None, "birthday": "", "blood_type": "A"}, row_ok)
 _st = {"actresses": {"123": m_d4.clean_actress_entry({"id": "123", "name": "テスト", "hobby": "古い趣味"}, TODAY_STR), "9": m_d4.clean_actress_entry({"id": "9", "name": "y"}, TODAY_STR)}}
@@ -1232,8 +1238,55 @@ old_form = os.path.join(d_dir, "old_dir.json")
 json.dump({"cursor": {"filter": 1, "offset": 101}, "cycle_done": "2026-10-04", "rows": [{k: v for k, v in row_ok.items()}]}, open(old_form, "w", encoding="utf-8"), ensure_ascii=False)
 m_d4.DIRECTORY_PATH = old_form
 st_old = m_d4.load_directory(TODAY_STR)
-check("古い形のファイル（最後に見かけた日・一回りの始まりが無い）も読める（今日見かけたことにして、まだ誰も外さない）",
-      st_old["rows"]["123"]["seen"] == TODAY_STR and st_old["cycle_start"] == TODAY_STR and st_old["prev_cycle_start"] == "" and st_old["cursor"] == {"filter": 1, "offset": 101}, st_old)
+check("古い形のファイル（最後に見かけた日・一回りの始まり・分け方の番号が無い）も読める（今日見かけたことにして、まだ誰も外さない。はじめの絞り込みから）",
+      st_old["rows"]["123"]["seen"] == TODAY_STR and st_old["cycle_start"] == TODAY_STR and st_old["prev_cycle_start"] == "" and st_old["cursor"] == {"filter": 0, "offset": 1, "split": m_d4.DIRECTORY_SPLIT}, st_old)
+
+print("\n■ APIの offset の上限（5,000。2026-12-21〜。issue #322）: 女優検索の名簿")
+check("上限は1か所（API_OFFSET_MAX＝5000）。人気順位の「まだ分からない」の目印 50000（UNKNOWN_RANK）は別のもので、変えない",
+      m_d4.API_OFFSET_MAX == 5000 and m_d4.UNKNOWN_RANK == 50000 and not hasattr(m_d4, "CATALOG_MAX_OFFSET"))
+_real = load_module(d_path)
+_ranges = {}
+for _f in _real.DIRECTORY_FILTERS:
+    _k = next(k[4:] for k in _f if k.startswith("gte_"))
+    _ranges.setdefault(_k, []).append((_f["gte_" + _k], _f.get("lte_" + _k)))
+check("名簿の絞り込みは、バスト3つ・身長2つ・生年月日2つの範囲に分ける（すき間も重なりも無く、いちばん下から上まで）",
+      _ranges == {"bust": [(1, 84), (85, 89), (90, None)], "height": [(1, 159), (160, None)],
+                  "birthday": [("1900-01-01", "1985-12-31"), ("1986-01-01", None)]} and _real.DIRECTORY_CHUNK_MAX == 4000, _ranges)
+# 分け方が変わったファイル（split がいまの番号でない）: はじめの絞り込みから・最初の一回りでは誰も外さない
+_split_file = os.path.join(d_dir, "split_dir.json")
+json.dump({"cursor": {"filter": 2, "offset": 6201}, "cycle_done": "2026-12-12", "cycle_start": "2026-12-12", "prev_cycle_start": "2026-12-07",
+           "rows": [dict(row_ok, seen="2026-12-01")]}, open(_split_file, "w", encoding="utf-8"), ensure_ascii=False)
+_real.DIRECTORY_PATH = _split_file
+st_split = _real.load_directory(TODAY_STR)
+check("分け方が変わったら（前のファイルに split が無い・ちがう）、はじめの絞り込みの1人目から一回りし直し、ひとつ前の一回りを「分からない」にする",
+      st_split["cursor"] == {"filter": 0, "offset": 1, "split": _real.DIRECTORY_SPLIT} and st_split["prev_cycle_start"] == "" and st_split["cycle_start"] == TODAY_STR, st_split)
+check("その最初の一回りが終わっても、誰も外さない（取りこぼした人が消えないように）",
+      _real.prune_directory(st_split, "2026-12-20") == 0 and "123" in st_split["rows"] and st_split["prev_cycle_start"] == TODAY_STR, st_split)
+json.dump({"cursor": {"filter": 3, "offset": 201, "split": _real.DIRECTORY_SPLIT}, "cycle_done": "2026-12-12", "cycle_start": "2026-12-12", "prev_cycle_start": "2026-12-07",
+           "rows": [dict(row_ok, seen="2026-12-01")]}, open(_split_file, "w", encoding="utf-8"), ensure_ascii=False)
+st_same = _real.load_directory(TODAY_STR)
+check("分け方が同じなら、続きから（ひとつ前の一回りもそのまま）",
+      st_same["cursor"] == {"filter": 3, "offset": 201, "split": _real.DIRECTORY_SPLIT} and st_same["prev_cycle_start"] == "2026-12-07", st_same)
+json.dump({"cursor": {"filter": 0, "offset": 5001, "split": _real.DIRECTORY_SPLIT}, "rows": []}, open(_split_file, "w", encoding="utf-8"))
+check("続きの位置が上限をこえていたら、その絞り込みの1人目から", _real.load_directory(TODAY_STR)["cursor"]["offset"] == 1)
+# 1つの絞り込みが上限より多い（API の答えが 5,000人より多い）: offset は 4,901 まで・次の絞り込みへ・その一回りでは誰も外さない
+_big_calls = []
+def _big_search(params):
+    _big_calls.append(dict(params))
+    return [{"id": str(200000 + params["offset"] + i), "name": f"多{i}", "bust": "88", "imageURL": {}} for i in range(100)], 9000
+_saved_search = _real.call_actress_search
+_real.call_actress_search = _big_search
+_real.DMM_INTERVAL_SEC = 0
+st_big = {"cursor": {"filter": 0, "offset": 4801, "split": _real.DIRECTORY_SPLIT}, "cycle_done": "", "cycle_start": "2026-12-10", "prev_cycle_start": "2026-12-05", "rows": {}}
+_out = io.StringIO()
+with contextlib.redirect_stdout(_out):
+    _real.update_directory(st_big, TODAY_STR, calls=3)
+_real.call_actress_search = _saved_search
+check("名簿: offset は上限（5,000）をこえない。4,901人目のあとは次の絞り込みの1人目へ",
+      [c["offset"] for c in _big_calls] == [4801, 4901, 1] and _big_calls[2] == dict(_real.DIRECTORY_FILTERS[1], sort="id", hits=100, offset=1)
+      and st_big["cursor"] == {"filter": 1, "offset": 101, "split": _real.DIRECTORY_SPLIT}, (_big_calls, st_big["cursor"]))
+check("名簿: 1つの絞り込みが上限より多いときは知らせて（::warning）、その一回りでは誰も外さない（ひとつ前の一回りを「分からない」に）",
+      st_big["prev_cycle_start"] == "" and "::warning title=名簿の絞り込みが上限をこえた::" in _out.getvalue(), (_out.getvalue()[-300:], st_big["prev_cycle_start"]))
 
 print("\n■ 過去作品（FANZAの人気順の上位を集める。毎日その日の上位を取り直す。Gemini は使わない）")
 c_dir = scenario_dir("catalog")
@@ -1282,9 +1335,9 @@ rk = json.load(open(cat_rank, encoding="utf-8"))
 check("順位（catalog_rank.json）: 作品ごとに [人気順の順位, 見かけた一回りの番号]。1作品1行・cid の順",
       len(rk) == 199 and rk["cat00010"] == [10, 1] and rk["cat00150"] == [150, 1] and list(rk) == sorted(rk) and open(cat_rank, encoding="utf-8").read().count("\n") == 201, (len(rk), rk.get("cat00010")))
 st_c = json.load(open(cat_state, encoding="utf-8"))
-check("続きの場所（catalog_state.json）: 次は201本目から・一回り目・まだ一回りしていない・集める深さ・本数", st_c == {"cursor": 201, "cycle": 1, "cycle_done": "", "limit": 10000, "items": 199}, st_c)
+check("続きの場所（catalog_state.json）: 次は201本目から・一回り目・まだ一回りしていない・集める深さ・本数", st_c == {"cursor": 201, "cycle": 1, "cycle_done": "", "limit": 5000, "items": 199}, st_c)
 check("毎日の更新のデータ（new_releases.json）には、過去作品を入れない", all(not d["cid"].startswith("cat") for d in json.load(open(c_path, encoding="utf-8"))))
-check("画面に結果が出る", "過去作品: 一覧を2回取得" in out_c and "うち新しく199本" in out_c and "上位10000本まで" in out_c, out_c[-300:])
+check("画面に結果が出る", "過去作品: 一覧を2回取得" in out_c and "うち新しく199本" in out_c and "上位5000本まで" in out_c, out_c[-300:])
 pop1 = json.load(open(os.path.join(c_dir, "popularity.json"), encoding="utf-8"))
 check("毎日の更新の作品が全体の人気順に出てきたら、その順位を popularity.json の all に（5本目）", pop1["all"] == {"bibivr00176": 5} and pop1["new"] == {}, pop1)
 
@@ -1334,17 +1387,24 @@ buf_m = io.StringIO()
 with contextlib.redirect_stdout(buf_m):
     n_mass = m_c2.prune_catalog(st_mass)
 check("一度に外れる作品が多すぎる（2割をこえる）ときは、APIの答えがおかしかったものとして、外さない", n_mass == 0 and len(st_mass["items"]) == 30 and "多すぎます" in buf_m.getvalue(), (n_mass, buf_m.getvalue()[-120:]))
-# 集める深さを浅くしたあと（2026-10-09 に1.5万本→1万本）: 最後に見かけた順位が深さより下の作品は、多くても外す（深さを変えたせいで見かけなくなっただけ）
+# 集める深さを浅くしたあと（2026-12-12 に1万本→5千本。APIの offset の上限。issue #322）: 最後に見かけた順位が深さより下の作品（人気の5,001〜1万位）は、
+# もう一覧で見かけられないが、外さない（運営者の判断。作品ページも残す・順位は最後に見た順位のまま）。「まだ分からない」（UNKNOWN_RANK）の作品は、これまでどおり外す
 saved_limit = m_c2.CATALOG_LIMIT
 m_c2.CATALOG_LIMIT = 100
 st_shrink = {"items": {c: dict(crow2[c][1]) for c in list(crow2)[:30]}, "ranks": {}, "cursor": 51, "cycle": 3, "cycle_done": ""}
 for i, c in enumerate(st_shrink["items"]):
     st_shrink["items"][c]["comment_kind"] = "none"
-    st_shrink["ranks"][c] = [10 + i, 3] if i < 18 else [150 + i, 1]  # 18本はいまの深さの中・12本は深さより下（前の一回りで見かけたきり）
+    st_shrink["ranks"][c] = [10 + i, 3] if i < 18 else [150 + i, 1] if i < 29 else [m_c2.UNKNOWN_RANK, 1]  # 18本は深さの中・11本は深さより下・1本は順位が分からない（前の一回りで見かけたきり）
+_frozen = [c for i, c in enumerate(st_shrink["items"]) if 18 <= i < 29]
+_frozen_ranks = {c: list(st_shrink["ranks"][c]) for c in _frozen}
 buf_s = io.StringIO()
 with contextlib.redirect_stdout(buf_s):
     n_shrink = m_c2.prune_catalog(st_shrink)
-check("深さを浅くしたあとは、深さより下の作品を、2割をこえても外す（深さの中の作品は残す）", n_shrink == 12 and len(st_shrink["items"]) == 18 and "多すぎます" not in buf_s.getvalue(), (n_shrink, buf_s.getvalue()[-120:]))
+check("深さを浅くしたあと: 深さより下の作品（人気の5,001〜1万位）は、2回続けて見かけなくても外さない・順位は最後に見た順位のまま（issue #322）",
+      n_shrink == 1 and len(st_shrink["items"]) == 29 and all(c in st_shrink["items"] and st_shrink["ranks"][c] == _frozen_ranks[c] for c in _frozen)
+      and "多すぎます" not in buf_s.getvalue(), (n_shrink, buf_s.getvalue()[-120:]))
+check("順位の止まった作品の見分け: 深さより下で、「まだ分からない」（50000）でないもの",
+      m_c2.frozen_rank(150) and not m_c2.frozen_rank(100) and not m_c2.frozen_rank(m_c2.UNKNOWN_RANK) and not m_c2.frozen_rank(1))
 st_shrink2 = {"items": {c: dict(crow2[c][1]) for c in list(crow2)[:30]}, "ranks": {}, "cursor": 51, "cycle": 3, "cycle_done": ""}
 for i, c in enumerate(st_shrink2["items"]):
     st_shrink2["items"][c]["comment_kind"] = "none"
@@ -1411,7 +1471,7 @@ check("毎日の更新にも過去作品にも無い厳選の作品だけを、�
       [a_["cid"] for a_ in asked_k] == ["pick00001", "pick00002", "pick00003"] and all(a_.get("hits") == 1 for a_ in asked_k), asked_k)
 check("取れた作品は、ふつうの過去作品の形で足す（コメントなし・順位は分からないまま・いまの一回り）",
       res_r["added"] == 1 and st_r["items"]["pick00001"]["comment_kind"] == "none" and st_r["items"]["pick00001"]["updated"] == TODAY_STR
-      and st_r["ranks"]["pick00001"] == [m_c2.CATALOG_MAX_OFFSET, 3], (res_r, st_r["ranks"].get("pick00001")))
+      and st_r["ranks"]["pick00001"] == [m_c2.UNKNOWN_RANK, 3], (res_r, st_r["ranks"].get("pick00001")))
 check("FANZA が返さなかった作品は、結果の行（::notice）に記事と cid を出す",
       res_r["missing"] == [("hard", "pick00002")] and "::notice" in buf_r.getvalue() and "厳選の作品を取り直せなかった: hard pick00002" in buf_r.getvalue(), (res_r, buf_r.getvalue()[-200:]))
 asked_k.clear()
@@ -1467,7 +1527,7 @@ env_c5 = Env()
 m_c5, code_c5, out_c5 = run_with(c_path, env_c5, "--refresh-only", catalog_calls=1, catalog_top=1)
 check("取り直しだけ（--refresh-only）のときも、過去作品を集める（Gemini は使わない）",
       code_c5 == 0 and env_c5.gemini_calls == 0 and "過去作品: 一覧を" in out_c5, out_c5[-300:])
-# 集める深さ（CATALOG_LIMIT）と、APIの上限（offset は50000まで）
+# 集める深さ（CATALOG_LIMIT）と、APIの上限（offset は5000まで。2026-12-21〜。issue #322）
 st_end = {"items": {}, "ranks": {}, "cursor": 201, "cycle": 1, "cycle_done": ""}
 env_c6 = Env()
 env_c6.catalog_total = 60000
@@ -1476,14 +1536,26 @@ m_c6.urllib.request.urlopen = env_c6.urlopen
 m_c6.CATALOG_LIMIT = 300
 m_c6.update_catalog(st_end, {}, TODAY, top_calls=1, calls=2)
 check("集める深さ（上位300本まで）で一回りして、上位の下（101本目）へ戻る", cat_offsets(env_c6) == ["1", "201", "101"] and st_end["cursor"] == 201 and st_end["cycle"] == 2 and len(st_end["items"]) == 300, (cat_offsets(env_c6), st_end["cursor"], len(st_end["items"])))
-st_max = {"items": {}, "ranks": {}, "cursor": 49901, "cycle": 1, "cycle_done": ""}
+st_max = {"items": {}, "ranks": {}, "cursor": 4901, "cycle": 1, "cycle_done": ""}
 env_c7 = Env()
 env_c7.catalog_total = 60000
 m_c6.urllib.request.urlopen = env_c7.urlopen
-m_c6.CATALOG_LIMIT = 50000
+m_c6.CATALOG_LIMIT = 5000
 m_c6.update_catalog(st_max, {}, TODAY, top_calls=0, calls=2)
-check("人気順の5万本目まで行ったら（offset は50000まで）、一回りして1本目へ", cat_offsets(env_c7) == ["49901", "1"] and st_max["cursor"] == 101 and st_max["cycle_done"] == TODAY_STR, (cat_offsets(env_c7), st_max["cursor"]))
-check("集める深さの既定は1万本（2026-10-09 に1.5万本から。同人・ゲームのページの分を空ける）・APIの上限をこえない", m_c4.CATALOG_LIMIT == 10000 and m_c4.CATALOG_MAX_OFFSET == 50000)
+check("人気順の5千本目まで行ったら（offset は5000まで）、一回りして1本目へ", cat_offsets(env_c7) == ["4901", "1"] and st_max["cursor"] == 101 and st_max["cycle_done"] == TODAY_STR, (cat_offsets(env_c7), st_max["cursor"]))
+# 毎日の上位・新着の人気順・続きを、どれも多めに頼んでも、offset は上限（5000）をこえない（12/21 のあとも止まらない）
+st_many = {"items": {}, "ranks": {}, "cursor": 0, "cycle": 1, "cycle_done": ""}
+env_c8 = Env()
+env_c8.catalog_total = 60000
+m_c8 = load_module(c_path)
+m_c8.urllib.request.urlopen = env_c8.urlopen
+with contextlib.redirect_stdout(io.StringIO()):
+    m_c8.update_catalog(st_many, {}, TODAY, top_calls=10, calls=120, new_calls=80)
+_offs = [int(q["offset"]) for ep, q in env_c8.queries if ep == "ItemList" and "offset" in q]
+check("過去作品: 上位・新着・続きを多めに頼んでも、offset は上限（5000）をこえない・一回りする",
+      _offs and max(_offs) <= m_c8.API_OFFSET_MAX and 4901 in _offs and st_many["cycle"] >= 2, (max(_offs or [0]), len(_offs), st_many["cycle"]))
+check("集める深さは、環境変数で深くしても APIの上限（5000）まで", load_module(c_path, catalog_limit=50000).CATALOG_LIMIT == 5000)
+check("集める深さの既定は5千本（2026-10-09 に1.5万本から1万本・2026-12-12 に APIの offset の上限に合わせて5千本）", m_c4.CATALOG_LIMIT == 5000 and m_c4.API_OFFSET_MAX == 5000)
 
 print("\n■ セール・キャンペーン（FANZA公式のAPIの campaign・prices。その日に見かけたものだけ）")
 s_dir = scenario_dir("sale")
@@ -1640,14 +1712,30 @@ with tempfile.TemporaryDirectory() as tmp_r:
     rby = {r["c"]: rs["campaigns"][r["k"]]["title"] for r in rs["items"]}
     check("10時すぎに読み直すと、10時に始まったセールが入り、9:59に終わったセールは外れる（時刻まで見る）・読み直さなかった作品は、まだ期間中のセールを残す・このサイトに無い作品は入れない",
           saved_r and rs["date"] == day(1) and rby == {"cat00003": "10時からのセール30％OFF", "cat00007": "日替わりセール★"}, (rby, lines_r))
-    check("人気順の上位1,000本と、新着の人気順の上位500本を読み直す（人気順・100本ずつ・発売済みだけ）",
-          [c["offset"] for c in r_calls if "gte_date" not in c] == [1] and any("gte_date" in c for c in r_calls) and all(c["sort"] == "rank" and c["hits"] == 100 and c.get("lte_date") for c in r_calls)
-          and m_s.SALE_REFRESH_TOP_CALLS == 500 and m_s.SALE_REFRESH_NEW_CALLS == 5, r_calls[:2])
+    check("発売日の区切りごとの人気順と、新着の人気順の上位500本を読み直す（人気順・100本ずつ・発売済みだけ。区切りに作品が無ければ1回で次へ）",
+          [c["offset"] for c in r_calls if "gte_date" not in c] == [1] and sum(1 for c in r_calls if "gte_date" in c) == len(m_s.SALE_WINDOW_SPANS) + 1
+          and all(c["sort"] == "rank" and c["hits"] == 100 and c.get("lte_date") for c in r_calls) and m_s.SALE_REFRESH_NEW_CALLS == 5, r_calls[:2])
+    # どの区切りも決めた回数まで読む（issue #323）。1回の読み直しは250回まで・offset は APIの上限（5000）をこえない
+    deep_calls = []
+    def deep_call(params):
+        deep_calls.append(dict(params))
+        return [dict(past_item(5), content_id=f"deep{len(deep_calls):04d}{n:03d}") for n in range(100)]
+    tmp_deep = tempfile.mkdtemp()
+    for _n in ("sale.json", "sale_history.json", "price_history.json"):
+        shutil.copy(os.path.join(os.path.dirname(r_sale), _n) if _n != "sale_history.json" else r_hist, os.path.join(tmp_deep, _n))
+    with contextlib.redirect_stdout(io.StringIO()):
+        m_s.refresh_sales(now_r, call=deep_call, sale_path=os.path.join(tmp_deep, "sale.json"), history_path=os.path.join(tmp_deep, "sale_history.json"))
+    shutil.rmtree(tmp_deep)
+    _deep = [c["offset"] for c in deep_calls]
+    _deep_win = {(c.get("gte_date"), c["lte_date"]) for c in deep_calls}
+    check("セールの読み直し: 発売日の区切り39（月ごと24・1年ごと14・それより前）と新着で223回（250回まで。前は500回）・offset は上限の5000をこえない",
+          len(_deep) == 223 <= m_s.SALE_REFRESH_MAX_CALLS and max(_deep) <= m_s.API_OFFSET_MAX and len(_deep_win) == 40
+          and all(n * m_s.CATALOG_PAGE <= m_s.API_OFFSET_MAX for n in [c for _, c in m_s.SALE_WINDOW_SPANS] + [m_s.SALE_WINDOW_OLDER_CALLS]), (len(_deep), max(_deep), len(_deep_win)))
     rx = {r["c"]: r for r in rs.get("extra", [])}
-    check("このサイトに無いセール中の作品も、特集ごとに保存する（人気順の順位・タイトル・URL・画像・発売日・メーカー・出演者・ジャンル。未成年を連想させる作品は入れない）",
-          set(rx) == {"notonsite01"} and rs["campaigns"][rx["notonsite01"]["k"]]["title"] == "10時からのセール30％OFF" and rx["notonsite01"]["r"] == 3
+    check("このサイトに無いセール中の作品も、特集ごとに保存する（全体の人気順位＝区切って読むので「まだ分からない」の50000・タイトル・URL・画像・発売日・メーカー・出演者・ジャンル。未成年を連想させる作品は入れない）",
+          set(rx) == {"notonsite01"} and rs["campaigns"][rx["notonsite01"]["k"]]["title"] == "10時からのセール30％OFF" and rx["notonsite01"]["r"] == m_s.UNKNOWN_RANK
           and rx["notonsite01"]["t"] == "このサイトに無い作品" and rx["notonsite01"]["u"].startswith("https://") and rx["notonsite01"]["a"] == ["だれか"], rs.get("extra"))
-    check("特集ごとの本数（人気順の上位5万本のうち。このサイトの作品も、無い作品も、未成年を連想させる作品も数える）",
+    check("特集ごとの本数（区切りごとの人気順で見かけたもの。このサイトの作品も、無い作品も、未成年を連想させる作品も数える）",
           {c["title"]: c.get("n") for c in rs["campaigns"]} == {"10時からのセール30％OFF": 3, "日替わりセール★": None}, rs["campaigns"])
     rh = {r["title"]: r for r in json.load(open(r_hist, encoding="utf-8"))["campaigns"]}
     check("セールの履歴: 10時に始まったセールを、その日に見かけたことになる", rh["10時からのセール30％OFF"]["first"] == day(1) and rh["10時からのセール30％OFF"]["max_off"] == 40, rh.get("10時からのセール30％OFF"))
@@ -1669,10 +1757,8 @@ with tempfile.TemporaryDirectory() as tmp_r:
     open(r_sale, "w").write("{壊れている")
     saved_r4, _ = m_s.refresh_sales(now_r, call=r_call, sale_path=r_sale, history_path=r_hist)
     check("前のセールのデータが壊れていたら、上書きしない", not saved_r4 and open(r_sale).read() == "{壊れている")
-print("\n■ セールの読み直しは、はじめに上位1万本だけ（顔ぶれが前と同じなら、そこでやめる。運営者の「日時のあるセールが分かったら、読み込みを短縮」）")
+print("\n■ セールの読み直しは、発売日の期間で区切って、区切りごとに人気順の上から（issue #323。APIの offset の上限は1つの検索の条件ごと）")
 camp_q = {"date_begin": day(1) + " 00:00:00", "date_end": day(4) + " 23:59:59", "title": "週末クイック30％OFF"}
-camp_deep = {"date_begin": day(1) + " 00:00:00", "date_end": day(2) + " 23:59:59", "title": "奥のセール20％OFF"}
-camp_new = {"date_begin": day(1) + " 12:00:00", "date_end": day(5) + " 23:59:59", "title": "昼からのセール"}
 
 
 def q_sale(cid, camp):
@@ -1681,69 +1767,35 @@ def q_sale(cid, camp):
     return it_
 
 
-q_fill = [make_api_item(f"qfill{n:05d}", -60, actress=("だれか",), maker="どこか", title="ふつうの作品") for n in range(300)]
-q_page1 = [on_sale(3, [camp_q])] + q_fill[:99]
-q_page2 = [q_sale(f"qq{n:05d}", camp_q) for n in range(50)] + q_fill[99:149]
-q_page3 = [q_sale(f"qd{n:05d}", camp_deep) for n in range(30)]
 with tempfile.TemporaryDirectory() as tmp_q:
     q_sale_path, q_hist = os.path.join(tmp_q, "sale.json"), os.path.join(tmp_q, "sale_history.json")
     q_calls = []
-    q_first = {"rows": q_page1}
+    now_q = (TODAY + timedelta(days=1)).replace(hour=10, minute=17)
+    month1 = now_q.strftime("%Y-%m-01T00:00:00")
 
     def q_call(params):
-        q_calls.append(params["offset"] if "gte_date" not in params else "new")
-        if "gte_date" in params:
-            return []
-        return {1: q_first["rows"], 101: q_page2, 201: q_page3}.get(params["offset"], [])
+        q_calls.append((params.get("gte_date"), params["offset"]))
+        if params.get("gte_date") == month1:  # 今月の区切り: 40本
+            return [q_sale(f"qm{n:05d}", camp_q) for n in range(40)] if params["offset"] == 1 else []
+        if "gte_date" not in params:  # それより前の全部: 40本
+            return [q_sale(f"qo{n:05d}", camp_q) for n in range(40)] if params["offset"] == 1 else []
+        return []
 
-    saved_quick, saved_top = m_s.SALE_QUICK_CALLS, m_s.SALE_REFRESH_TOP_CALLS
-    m_s.SALE_QUICK_CALLS, m_s.SALE_REFRESH_TOP_CALLS = 1, 3
+    saved_spans, saved_older = m_s.SALE_WINDOW_SPANS, m_s.SALE_WINDOW_OLDER_CALLS
+    m_s.SALE_WINDOW_SPANS, m_s.SALE_WINDOW_OLDER_CALLS = ((1, 2), (1, 2)), 2
     try:
-        now_q = (TODAY + timedelta(days=1)).replace(hour=10, minute=17)
         with contextlib.redirect_stdout(io.StringIO()):
-            m_s.refresh_sales(now_q, call=q_call, sale_path=q_sale_path, history_path=q_hist)
+            _, lines_q = m_s.refresh_sales(now_q, call=q_call, sale_path=q_sale_path, history_path=q_hist)
         q1 = json.load(open(q_sale_path, encoding="utf-8"))
         qc = {c["title"]: c for c in q1["campaigns"]}
-        check("前の記録が無い日は、5万本（テストでは3回分）まで読む・5万本まで読んだ日と、いちばん早く終わる日時・特集ごとの本数といちばん上の順位",
-              [c for c in q_calls if c != "new"] == [1, 101, 201] and q1["full"] == {"date": day(1), "next_end": day(2) + " 23:59"}
-              and qc["週末クイック30％OFF"]["n"] == 51 and qc["週末クイック30％OFF"]["top"] == 1 and qc["奥のセール20％OFF"]["n"] == 30 and qc["奥のセール20％OFF"]["top"] == 201, (q_calls, q1.get("full"), qc))
-        q_calls.clear()
-        with contextlib.redirect_stdout(io.StringIO()):
-            _, lines_q2 = m_s.refresh_sales(now_q.replace(hour=12, minute=17), call=q_call, sale_path=q_sale_path, history_path=q_hist)
-        q2 = json.load(open(q_sale_path, encoding="utf-8"))
-        qc2 = {c["title"]: c for c in q2["campaigns"]}
-        check("顔ぶれが同じなら、上位1万本（1回）でやめる・本数と5万本まで読んだ日はそのまま・このサイトに無い作品は前のデータから（48本まで）",
-              [c for c in q_calls if c != "new"] == [1] and q2["full"] == q1["full"] and qc2["週末クイック30％OFF"]["n"] == 51 and qc2["奥のセール20％OFF"]["n"] == 30
-              and sum(1 for r in q2["extra"] if q2["campaigns"][r["k"]]["title"] == "週末クイック30％OFF") == 48
-              and sum(1 for r in q2["extra"] if q2["campaigns"][r["k"]]["title"] == "奥のセール20％OFF") == 30 and "上位1万本だけ" in lines_q2[0], (q_calls, lines_q2))
-        open(os.path.join(tmp_q, "keep.json"), "w", encoding="utf-8").write(open(q_sale_path, encoding="utf-8").read())
-        q_calls.clear()
-        with contextlib.redirect_stdout(io.StringIO()):
-            _, lines_q3 = m_s.refresh_sales((TODAY + timedelta(days=3)).replace(hour=0, minute=35), call=q_call, sale_path=q_sale_path, history_path=q_hist)
-        check("前に数えた特集のどれかが終わる日時（next_end）をすぎたら、5万本まで読む", [c for c in q_calls if c != "new"] == [1, 101, 201] and "終わったセール" in lines_q3[0], (q_calls, lines_q3))
-        shutil.copy(os.path.join(tmp_q, "keep.json"), q_sale_path)
-        q_first["rows"] = [on_sale(3, [camp_q]), q_sale("qnew00001", camp_new)] + q_fill[:98]
-        q_calls.clear()
-        with contextlib.redirect_stdout(io.StringIO()):
-            _, lines_q4 = m_s.refresh_sales(now_q.replace(hour=13, minute=17), call=q_call, sale_path=q_sale_path, history_path=q_hist)
-        check("上位1万本に、数えていない特集があれば、5万本まで読む", [c for c in q_calls if c != "new"] == [1, 101, 201] and "新しいセール" in lines_q4[0], (q_calls, lines_q4))
-        shutil.copy(os.path.join(tmp_q, "keep.json"), q_sale_path)
-        q_first["rows"] = q_fill[:100]
-        q_calls.clear()
-        with contextlib.redirect_stdout(io.StringIO()):
-            _, lines_q5 = m_s.refresh_sales(now_q.replace(hour=13, minute=17), call=q_call, sale_path=q_sale_path, history_path=q_hist)
-        check("前は上位1万本に作品があった特集を見かけなかったら、5万本まで読む", [c for c in q_calls if c != "new"] == [1, 101, 201] and "見かけなくなった" in lines_q5[0], (q_calls, lines_q5))
-        shutil.copy(os.path.join(tmp_q, "keep.json"), q_sale_path)
-        q_first["rows"] = q_page1
-        q_calls.clear()
-        with contextlib.redirect_stdout(io.StringIO()):
-            _, lines_q6 = m_s.refresh_sales((TODAY + timedelta(days=4)).replace(hour=10, minute=17), call=q_call, sale_path=q_sale_path, history_path=q_hist)
-        check("前に5万本まで読んでから3日たったら、5万本まで読む", [c for c in q_calls if c != "new"] == [1, 101, 201] and "3日" in lines_q6[0], (q_calls, lines_q6))
-        full_k, tops_k = m_s.active_meta(now_q.strftime("%Y-%m-%d %H:%M"), os.path.join(tmp_q, "keep.json"))
-        check("毎日の更新が sale.json を書き直すときも、5万本まで読んだ記録と、期間中の特集のいちばん上の順位を残す",
-              full_k == q1["full"] and set(k[0] for k in tops_k) == {"週末クイック30％OFF", "奥のセール20％OFF"}, (full_k, tops_k))
+        q_ex = [r["c"] for r in q1["extra"]]
+        check("区切りごとに読む（今月・先月・それより前の3つと新着。100本に足りない区切りは1回で次へ）・本数は区切りで見かけた分の合計（80本）",
+              len(q_calls) == 4 and qc["週末クイック30％OFF"]["n"] == 80 and "発売日の区切り 3つ" in lines_q[0], (q_calls, lines_q))
+        check("このサイトに無い作品は、区切りの中の順位の高い順（同じなら新しい区切り）に48本まで・順位は「まだ分からない」",
+              len(q_ex) == 48 and set(q_ex) == {f"qm{n:05d}" for n in range(24)} | {f"qo{n:05d}" for n in range(24)}
+              and all(r["r"] == m_s.UNKNOWN_RANK for r in q1["extra"]) and "full" not in q1 and "top" not in qc["週末クイック30％OFF"], q_ex[:4])
     finally:
-        m_s.SALE_QUICK_CALLS, m_s.SALE_REFRESH_TOP_CALLS = saved_quick, saved_top
+        m_s.SALE_WINDOW_SPANS, m_s.SALE_WINDOW_OLDER_CALLS = saved_spans, saved_older
 with tempfile.TemporaryDirectory() as tmp_x:
     x_path = os.path.join(tmp_x, "sale.json")
     c_old = {"title": "日替わりセール◇", "begin": "2026-10-10 00:00", "end": "2026-10-10 23:59"}

@@ -51,6 +51,16 @@ def fake(endpoint, params):
     return {"total_count": str(len(rows)), kind: page}
 
 
+_deep = []
+def _deep_fake(endpoint, params):
+    _deep.append(params["offset"])
+    return {"total_count": "20000", "series": [{"series_id": str(params["offset"] + i), "name": f"シリーズ{params['offset'] + i}", "ruby": "しりーず"} for i in range(params["hits"])]}
+_got, _next, _n = R.fetch_list(43, "series", _deep_fake, 100)
+check("一覧は APIの offset の上限（5,000。issue #322）まで読んだら、最後まで読めたものとする（offset は5,000をこえない・続きは無し）",
+      max(_deep) == 4501 and _n == 10 and _next == 0, (_deep, _next))
+_deep.clear()
+check("続きの位置が上限より後ろなら、読まずに終わる", R.fetch_list(43, "series", _deep_fake, 100, start=5001) == ({}, 0, 0) and not _deep)
+
 want = {k: {kind: set() for kind in R.KINDS} for k in R.LISTS}
 want["video"]["maker"] = {"ムーディーズ", "エスワン", "見つからない"}
 want["video"]["genre"] = {"巨乳"}

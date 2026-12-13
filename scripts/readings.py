@@ -95,9 +95,12 @@ def wanted(data_dir=DATA):
 
 
 def fetch_list(floor_id, kind, call, budget, start=1):
-    """一覧を start 件目から読む → ({キー: 読み}（キーは名前と "#id" の両方）, 次に読む位置（最後まで読めたら 0）, 呼んだ回数)"""
+    """一覧を start 件目から読む → ({キー: 読み}（キーは名前と "#id" の両方）, 次に読む位置（最後まで読めたら 0）, 呼んだ回数)。
+    APIの offset の上限（G.API_OFFSET_MAX＝5,000。issue #322）より後ろは読めないので、そこまで読んだら最後まで読めたものとする"""
     endpoint, field, id_key = API[kind]
     out, off, calls, total, hits = {}, start, 0, 0, HITS
+    if off > G.API_OFFSET_MAX:
+        return out, 0, calls
     while calls < budget:
         try:
             res = call(endpoint, {"floor_id": floor_id, "hits": hits, "offset": off})
@@ -126,7 +129,7 @@ def fetch_list(floor_id, kind, call, budget, start=1):
                 out.setdefault(f"#{r[id_key]}", ruby)
         time.sleep(G.DMM_INTERVAL_SEC)
         off += len(rows)
-        if not rows or off > total:
+        if not rows or off > total or off > G.API_OFFSET_MAX:
             return out, 0, calls
     return out, off, calls
 

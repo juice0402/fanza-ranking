@@ -3811,7 +3811,7 @@ for _fk in _FD.FLOORS:
               and not css_has(".type-block .medals", r"max-width"))
     # セールごと（ゲーム）・割引ごと（同人）のページ（運営者の希望「セールの充実」。2026-10-09）: 対象が3本以上のものだけ
     _released = [x for x in _fshow if str(x["date"])[:10] <= JST_TODAY]
-    _camp_floor = bool(_FD.FLOORS[_fk].get("campaign_calls"))
+    _camp_floor = bool(_FD.FLOORS[_fk].get("campaign_windows"))
     if _fk == "game":
         _tagc = Counter(t_ for x in _released for t_ in _cnames(x["sales"], 8) if "セール" in t_ and not re.search(r"クーポン|還元", t_))
         _sp_want = {_cslug(t_) for t_, n_ in _tagc.items() if n_ >= 3}

@@ -1,5 +1,7 @@
 """10円セールを集める道具（scripts/ten_yen.py）のテスト。実行: python3 tests/test_ten_yen.py
 （ネットには出ない。APIの答えは、作った作品で差し替える。名前・タイトルは、どれも作ったもの）"""
+import contextlib
+import io
 import json
 import os
 import sys
@@ -41,11 +43,11 @@ def video(n, price="10~", list_price="2,980~", title=None, camp=None, date="2024
     return item
 
 
-def floor(n, key="doujin", price="10", list_price="1100", title=None, genres=("巨乳", "男性向け"), camp=None):
+def floor(n, key="doujin", price="10", list_price="1100", title=None, genres=("巨乳", "男性向け"), camp=None, date="2025-01-10 00:00:00"):
     cid = f"d_{200000 + n}" if key == "doujin" else f"brand_{n:04d}"
     path = "comic" if key == "doujin" else "pcgame"
     item = {
-        "content_id": cid, "title": title or f"作った作品その{n}", "date": "2025-01-10 00:00:00",
+        "content_id": cid, "title": title or f"作った作品その{n}", "date": date,
         "affiliateURL": f"https://al.fanza.co.jp/?lurl=https%3A%2F%2Fwww.dmm.co.jp%2Fdc%2Fdoujin%2F-%2Fdetail%2F%3D%2Fcid%3D{cid}%2F&af_id=test-990&ch=api",
         "imageURL": {"large": f"https://pics.dmm.co.jp/digital/{path}/{cid}/{cid}pl.jpg"},
         "prices": {"price": price, **({"list_price": list_price} if list_price is not None else {})},
@@ -68,6 +70,8 @@ class FakeAPI:
         if key in self.fail:
             raise RuntimeError("テストの失敗")
         rows = self.lists.get(key, [])
+        # 発売日の区切り（gte_date・lte_date）で絞る（APIと同じ。"YYYY-MM-DDTHH:MM:SS"）
+        rows = [r for r in rows if params.get("gte_date", "").replace("T", " ") <= r["date"] <= params.get("lte_date", "9999").replace("T", " ")]
         off = int(params["offset"])
         return {"total_count": str(min(len(rows), 50000)), "items": rows[off - 1: off - 1 + params["hits"]]}
 
@@ -176,6 +180,31 @@ check("10円がはじまる位置は二分探索で（1本ずつ・20回まで�
       and pages == list(range(pages[0], pages[-1] + 1, 100)), (len(probes), start, pages))
 check("位置を探す途中で読めなければ「最後まで読めなかった」", not T.fetch_floor("doujin", FakeAPI({**LISTS, ("digital_doujin", "-price"): cheap_doujin}, fail={("digital_doujin", "-price")}), NOW)[1])
 check("先頭から10円以上なら、探さない（位置は1）", T.ten_yen_start({"service": "digital", "floor": "videoa"}, FakeAPI(LISTS)) == 1)
+# APIの offset の上限（5,000。2026-12-21〜。issue #322）: 10円より安い作品が5,000本より多くて、どう区切っても（発売日が同じ）5,000本より多いときは、
+# 5,000本目までだけを見て止まらない
+deep_cheap = [floor(300000 + i, price="5", list_price="110") for i in range(8000)] + [floor(310000 + i, price="770", list_price="1100") for i in range(200)]
+api_deep = FakeAPI({("digital_doujin", "-price"): deep_cheap})
+start_deep = T.ten_yen_start({"service": "doujin", "floor": "digital_doujin"}, api_deep)
+rows_deep = []
+ok_deep = T.scan_cheap({"service": "doujin", "floor": "digital_doujin"}, api_deep, lambda raw: None, rows_deep, set(), NOW.strftime("%Y-%m-%d"))
+_deep_offs = [int(c["offset"]) for c in api_deep.calls]
+check("安い順の二分探索と読み込みは、5,000本目まで（offset は5,000まで）・止まらずに読めた扱い",
+      T.OFFSET_MAX == 5000 and start_deep == 5001 and ok_deep and max(_deep_offs) <= 5000, (start_deep, max(_deep_offs)))
+# 10円より安い作品が、全部では5,000本より多いが、発売日で区切れば5,000本まで（2015年 4,000本・2023年 4,000本）→ 区切りごとに10円の作品を見つける（issue #323）
+split_cheap = sorted([floor(400000 + i, price="5", list_price="110", date="2015-03-01 00:00:00") for i in range(4000)]
+                     + [floor(410000 + i, price="5", list_price="110", date="2023-03-01 00:00:00") for i in range(4000)]
+                     + [floor(420000 + i, price="10", list_price="1100", date="2015-03-01 00:00:00") for i in range(30)]
+                     + [floor(430000 + i, price="10", list_price="1100", date="2023-03-01 00:00:00") for i in range(30)]
+                     + [floor(440000 + i, price="770", list_price="1100", date=d) for i in range(200) for d in ("2015-03-01 00:00:00", "2023-03-01 00:00:00")],
+                     key=lambda r: int(r["prices"]["price"].rstrip("~")))
+api_split = FakeAPI({("digital_doujin", "-price"): split_cheap})
+rows_split = []
+with contextlib.redirect_stdout(io.StringIO()):
+    ok_split = T.scan_cheap({"service": "doujin", "floor": "digital_doujin"}, api_split, lambda raw: T.floor_row(raw, "doujin"), rows_split, set(), NOW.strftime("%Y-%m-%d"))
+_split_ten = {r["cid"] for r in rows_split if r["price"] == 10}
+check("10円より安い作品が5,000本より多いときは、発売日の期間を半分ずつに区切って、区切りごとに探す（10円の作品60本を全部見つける・offset は5,000まで）",
+      ok_split and len(_split_ten) == 60 and max(int(c["offset"]) for c in api_split.calls) <= 5000
+      and any("gte_date" in c for c in api_split.calls) and len(api_split.calls) < 200, (len(_split_ten), len(api_split.calls)))
 
 print("\n■ ほかの売り場も（運営者の希望「同人以外の、ゲームとか動画とか、ほかの売り場の10円セールも逃さず」）")
 check("集める売り場: 動画・同人・ゲーム・アニメ・素人・成人映画・コミック・写真集（VR見放題は月額なので入れない）",

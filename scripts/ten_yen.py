@@ -60,7 +60,11 @@ PAGE = 100
 RANK_PAGES = {"doujin": 30, "game": 15, "anime": 3, "amateur": 5, "cinema": 3, "comic": 30, "photo": 3}  # 人気順の上から（100本ずつ。順位を付けるため。コミックは見つけるため）
 CHEAP_BACK = 100  # 安い順: 二分探索で見つけた位置の、この本数だけ前から読む（順番が前後する所があるので）
 CHEAP_MAX_PAGES = 30  # 安い順: 10円のあたりを読む最大（100本ずつ・3,000本まで。2026-10-10 の同人は161本）
-OFFSET_MAX = 50000  # APIの offset の上限（total_count も 50000 で止まる）
+OFFSET_MAX = G.API_OFFSET_MAX  # APIの offset の上限（5,000。2026-12-21〜。issue #322）。安い順の二分探索も、5,000本目までを見る
+# 安い順の10円のあたりが5,000本目より奥にあるとき（0円・5円の作品が5千本より多いとき）は、発売日の期間を半分ずつに区切って、区切りごとに探す（issue #323。
+# offset の上限は1つの検索の条件ごと）。ふだんは区切らずに1回で探す（いまの同人は0円・5円が約2,700本）。区切るのは CHEAP_SPLIT_DEPTH 回まで（いちばん細かくて32こ）
+CHEAP_FROM = "1970-01-01"  # 区切るときの、いちばん古い発売日
+CHEAP_SPLIT_DEPTH = 5
 # キャンペーンの名前でも探す（2026-10-24）。動画は、安い順（sort=-price）がセールの価格で並ばず（先頭が60円・99円で、10円の作品はその後ろにも出てこない）、
 # 安い順だけでは動画の10円セールを1本も見つけられなかった（本物のAPIで確かめた。scripts/probe_api.py の 21）。
 # キーワード「10円セール」で探すと、その名前のキャンペーンの作品が出る（2026-10-24 は7本＝FANZAの動画の10円セールの全部）。ほかの売り場も同じように探す
@@ -194,15 +198,19 @@ def ten_yen_start(base, call):
     return lo
 
 
-def scan_cheap(base, call, make_row, rows, seen, today_str):
-    """安い順の、10円のあたりを読んで、10円の作品を rows に足す → 最後まで読めたか"""
+def scan_cheap(base, call, make_row, rows, seen, today_str, span=None, depth=0):
+    """安い順の、10円のあたりを読んで、10円の作品を rows に足す → 最後まで読めたか。
+    10円のあたりが APIの offset の上限（OFFSET_MAX）より奥に続くときは、発売日の期間 span（("YYYY-MM-DD", "YYYY-MM-DD")。はじめは CHEAP_FROM〜今日）を
+    半分に区切って、それぞれで探し直す（issue #323。CHEAP_SPLIT_DEPTH 回まで）"""
+    span = span or (CHEAP_FROM, today_str)
     try:
         start = max(1, ten_yen_start(base, call) - CHEAP_BACK)
     except RuntimeError as e:
         print(f"  ⚠️ 安い順の10円の位置を探せませんでした: {e}")
         return False
+    deep = start + CHEAP_BACK > OFFSET_MAX  # 5,000本目まで、ずっと10円より安い（10円の作品は、その奥）
     off = start
-    for _ in range(CHEAP_MAX_PAGES):
+    for _ in range(0 if deep else CHEAP_MAX_PAGES):
         try:
             got = call("ItemList", dict(base, sort="-price", offset=off, hits=PAGE)).get("items") or []
         except RuntimeError as e:
@@ -220,9 +228,23 @@ def scan_cheap(base, call, make_row, rows, seen, today_str):
             if row and row["cid"] not in seen and row["date"][:10] <= today_str:
                 seen.add(row["cid"])
                 rows.append(row)
-        if not low or len(got) < PAGE or off + PAGE > OFFSET_MAX:
+        if not low or len(got) < PAGE:
+            break
+        if off + PAGE > OFFSET_MAX:
+            deep = True  # 10円以下の作品が、offset の上限の先にも続く
             break
         off += PAGE
+    if not deep:
+        return True
+    lo, hi = datetime.strptime(span[0], "%Y-%m-%d"), datetime.strptime(span[1], "%Y-%m-%d")
+    if depth >= CHEAP_SPLIT_DEPTH or lo >= hi:
+        print(f"  ⚠️ 安い順の10円のあたりが、{span[0]}〜{span[1]}に発売の作品の中で5,000本目より奥にあります（その奥は読めません）")
+        return True
+    mid = lo + (hi - lo) // 2
+    for a, b in ((lo, mid), (mid + timedelta(days=1), hi)):
+        part = dict(base, gte_date=a.strftime("%Y-%m-%dT00:00:00"), lte_date=b.strftime("%Y-%m-%dT23:59:59"))
+        if not scan_cheap(part, call, make_row, rows, seen, today_str, (a.strftime("%Y-%m-%d"), b.strftime("%Y-%m-%d")), depth + 1):
+            return False
     return True
 
 
