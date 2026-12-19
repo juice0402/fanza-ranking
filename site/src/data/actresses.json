@@ -275,6 +275,21 @@
    "prefectures": "神奈川県"
   },
   {
+   "id": "1138",
+   "name": "山口珠理",
+   "ruby": "やまぐちしゅり",
+   "image_small": "",
+   "image_large": "",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "",
+   "fetched": ""
+  },
+  {
    "id": "1145",
    "name": "山口玲子",
    "ruby": "やまぐちれいこ",
@@ -419,7 +434,8 @@
    "height": null,
    "birthday": "",
    "list_url": "",
-   "fetched": ""
+   "fetched": "",
+   "blood_type": "B"
   },
   {
    "id": "1700",
@@ -1474,6 +1490,21 @@
    "blood_type": "O",
    "hobby": "水泳、カラオケ、お風呂",
    "prefectures": "東京都"
+  },
+  {
+   "id": "9605",
+   "name": "七瀬ひな",
+   "ruby": "ななせひな",
+   "image_small": "",
+   "image_large": "",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "",
+   "fetched": ""
   },
   {
    "id": "10125",
@@ -3420,6 +3451,21 @@
    "prefectures": "東京都"
   },
   {
+   "id": "23120",
+   "name": "ERIKA（モカ、MOKA）",
+   "ruby": "えりか（もか）",
+   "image_small": "",
+   "image_large": "",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "",
+   "fetched": ""
+  },
+  {
    "id": "23130",
    "name": "川上ゆう（森野雫）",
    "ruby": "かわかみゆう（もりのしずく）",
@@ -5232,8 +5278,8 @@
    "list_url": "",
    "fetched": "",
    "blood_type": "A",
-   "prefectures": "東京都",
-   "hobby": "スポーツ観戦/ダーツ/乗馬、テニス/水泳/マッサージ/エビ反り"
+   "hobby": "スポーツ観戦/ダーツ/乗馬、テニス/水泳/マッサージ/エビ反り",
+   "prefectures": "東京都"
   },
   {
    "id": "1005881",
@@ -5427,18 +5473,18 @@
    "id": "1006364",
    "name": "朝倉ことみ",
    "ruby": "あさくらことみ",
-   "image_small": "",
-   "image_large": "",
-   "bust": null,
-   "cup": "",
-   "waist": null,
-   "hip": null,
-   "height": null,
-   "birthday": "",
-   "list_url": "",
-   "fetched": "",
-   "prefectures": "神奈川県",
-   "hobby": "カラオケ 映画"
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/asakura_kotomi.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/asakura_kotomi.jpg",
+   "bust": 76,
+   "cup": "B",
+   "waist": 57,
+   "hip": 81,
+   "height": 158,
+   "birthday": "1987-03-11",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1006364%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20",
+   "hobby": "カラオケ 映画",
+   "prefectures": "神奈川県"
   },
   {
    "id": "1006487",
@@ -5564,16 +5610,19 @@
    "id": "1007544",
    "name": "有村千佳",
    "ruby": "ありむらちか",
-   "image_small": "",
-   "image_large": "",
-   "bust": null,
-   "cup": "",
-   "waist": null,
-   "hip": null,
-   "height": null,
-   "birthday": "",
-   "list_url": "",
-   "fetched": ""
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/arimura_tika.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/arimura_tika.jpg",
+   "bust": 85,
+   "cup": "C",
+   "waist": 58,
+   "hip": 88,
+   "height": 158,
+   "birthday": "1990-04-15",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1007544%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20",
+   "blood_type": "O",
+   "hobby": "ショッピング",
+   "prefectures": "東京都"
   },
   {
    "id": "1007565",
@@ -5615,16 +5664,16 @@
    "id": "1007981",
    "name": "宮下つばさ",
    "ruby": "みやしたつばさ",
-   "image_small": "",
-   "image_large": "",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/miyasita_tubasa.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/miyasita_tubasa.jpg",
    "bust": null,
    "cup": "",
    "waist": null,
    "hip": null,
    "height": null,
    "birthday": "",
-   "list_url": "",
-   "fetched": ""
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1007981%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
   },
   {
    "id": "1007984",
@@ -6340,18 +6389,18 @@
    "id": "1012752",
    "name": "夏目優希",
    "ruby": "なつめゆうき",
-   "image_small": "",
-   "image_large": "",
-   "bust": null,
-   "cup": "",
-   "waist": null,
-   "hip": null,
-   "height": null,
-   "birthday": "",
-   "list_url": "",
-   "fetched": "",
-   "prefectures": "東京都",
-   "hobby": "ショッピング"
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/natume_yuuki.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/natume_yuuki.jpg",
+   "bust": 80,
+   "cup": "B",
+   "waist": 55,
+   "hip": 82,
+   "height": 157,
+   "birthday": "1991-07-31",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1012752%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20",
+   "hobby": "ショッピング",
+   "prefectures": "東京都"
   },
   {
    "id": "1012844",
@@ -8572,6 +8621,21 @@
    "fetched": "2026-11-29"
   },
   {
+   "id": "1023748",
+   "name": "宮島優",
+   "ruby": "みやしまゆう",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/miyasima_yuu.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/miyasima_yuu.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1023748%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
+  },
+  {
    "id": "1023800",
    "name": "美蘭",
    "ruby": "みらん",
@@ -8924,6 +8988,22 @@
    "birthday": "1993-12-04",
    "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1025913%2F&af_id=juice0402-990&ch=api",
    "fetched": "2026-12-19"
+  },
+  {
+   "id": "1025941",
+   "name": "伊東真緒",
+   "ruby": "いとうまお",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/itou_mao2.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/itou_mao2.jpg",
+   "bust": 90,
+   "cup": "F",
+   "waist": 58,
+   "hip": 88,
+   "height": 168,
+   "birthday": "1992-06-09",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1025941%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20",
+   "hobby": "コスプレ(衣装作り)、空手(茶帯)、茶道、華道"
   },
   {
    "id": "1025970",
@@ -9692,6 +9772,21 @@
    "fetched": "2026-11-27"
   },
   {
+   "id": "1029035",
+   "name": "高嶋ゆいか",
+   "ruby": "たかしまゆいか",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/takasima_yuika.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/takasima_yuika.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1029035%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
+  },
+  {
    "id": "1029229",
    "name": "椎名美枝子",
    "ruby": "しいなみえこ",
@@ -10137,6 +10232,21 @@
    "birthday": "",
    "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1031227%2F&af_id=juice0402-990&ch=api",
    "fetched": "2026-10-03"
+  },
+  {
+   "id": "1031256",
+   "name": "北川舞",
+   "ruby": "きたがわまい",
+   "image_small": "",
+   "image_large": "",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1031256%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
   },
   {
    "id": "1031415",
@@ -11380,6 +11490,22 @@
    "prefectures": "東京"
   },
   {
+   "id": "1035549",
+   "name": "八神さおり",
+   "ruby": "やがみさおり",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/yagami_saori.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/yagami_saori.jpg",
+   "bust": 96,
+   "cup": "H",
+   "waist": 60,
+   "hip": 88,
+   "height": 155,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1035549%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20",
+   "prefectures": "三重県"
+  },
+  {
    "id": "1035596",
    "name": "黒木いくみ",
    "ruby": "くろきいくみ",
@@ -12510,6 +12636,24 @@
    "birthday": "",
    "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1039834%2F&af_id=juice0402-990&ch=api",
    "fetched": "2026-11-20"
+  },
+  {
+   "id": "1039866",
+   "name": "逢沢まりあ",
+   "ruby": "おうさわまりあ",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/aizawa_maria.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/aizawa_maria.jpg",
+   "bust": 90,
+   "cup": "",
+   "waist": 60,
+   "hip": 87,
+   "height": 157,
+   "birthday": "1994-05-14",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1039866%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20",
+   "blood_type": "O",
+   "hobby": "買い物、球技",
+   "prefectures": "埼玉県"
   },
   {
    "id": "1039921",
@@ -13841,6 +13985,22 @@
    "fetched": "2026-12-03"
   },
   {
+   "id": "1044531",
+   "name": "持田栞里",
+   "ruby": "もちだしおり",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/motida_siori.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/motida_siori.jpg",
+   "bust": 86,
+   "cup": "G",
+   "waist": 58,
+   "hip": 87,
+   "height": 160,
+   "birthday": "1997-03-02",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1044531%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20",
+   "hobby": "買い物、読書"
+  },
+  {
    "id": "1044544",
    "name": "一条みお",
    "ruby": "いちじょうみお",
@@ -14224,6 +14384,21 @@
    "fetched": "2026-11-16",
    "hobby": "字を書くこと、読書、剣道、一人旅",
    "prefectures": "鳥取県"
+  },
+  {
+   "id": "1045823",
+   "name": "皆瀬杏樹",
+   "ruby": "みなせあんじゅ",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/minase_anzyu.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/minase_anzyu.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1045823%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
   },
   {
    "id": "1045963",
@@ -14677,6 +14852,21 @@
    "birthday": "",
    "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1047122%2F&af_id=juice0402-990&ch=api",
    "fetched": "2026-11-15"
+  },
+  {
+   "id": "1047127",
+   "name": "咲々原リン",
+   "ruby": "ささはらりん",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/sasahara_rin.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/sasahara_rin.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1047127%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
   },
   {
    "id": "1047128",
@@ -15666,6 +15856,21 @@
    "prefectures": "山梨県"
   },
   {
+   "id": "1050637",
+   "name": "雪乃凛央",
+   "ruby": "ゆきのりお",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/yukino_rio.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/yukino_rio.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1050637%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
+  },
+  {
    "id": "1050645",
    "name": "本橋実来",
    "ruby": "もとはしみき",
@@ -16112,6 +16317,21 @@
    "birthday": "",
    "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1051880%2F&af_id=juice0402-990&ch=api",
    "fetched": "2026-12-17"
+  },
+  {
+   "id": "1051970",
+   "name": "篠原ちとせ",
+   "ruby": "しのはらちとせ",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/shinohara_chitose.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/shinohara_chitose.jpg",
+   "bust": 103,
+   "cup": "H",
+   "waist": 64,
+   "hip": 89,
+   "height": 160,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1051970%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
   },
   {
    "id": "1051990",
@@ -16916,6 +17136,21 @@
    "birthday": "",
    "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1053951%2F&af_id=juice0402-990&ch=api",
    "fetched": "2026-11-20"
+  },
+  {
+   "id": "1054106",
+   "name": "奈槻れいら",
+   "ruby": "なつきれいら",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/natuki_reira.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/natuki_reira.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1054106%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
   },
   {
    "id": "1054159",
@@ -18696,6 +18931,21 @@
    "hobby": "ゲーム、速読"
   },
   {
+   "id": "1060595",
+   "name": "鐘梨ほしな",
+   "ruby": "かねなしほしな",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/kanenasi_hosina.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/kanenasi_hosina.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1060595%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
+  },
+  {
    "id": "1060669",
    "name": "藤岡奈月",
    "ruby": "ふじおかなつき",
@@ -19507,6 +19757,21 @@
    "fetched": "2026-10-29"
   },
   {
+   "id": "1063285",
+   "name": "滝川まゆり",
+   "ruby": "たきがわまゆり",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/takigawa_mayuri.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/takigawa_mayuri.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1063285%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
+  },
+  {
    "id": "1063306",
    "name": "朝日奈みお",
    "ruby": "あさひなみお",
@@ -19705,6 +19970,21 @@
    "hobby": "ヨガ、水泳"
   },
   {
+   "id": "1063729",
+   "name": "羽咲美亜",
+   "ruby": "はねさきみあ",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/hanesaki_mia.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/hanesaki_mia.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1063729%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
+  },
+  {
    "id": "1063762",
    "name": "愛実ありあ",
    "ruby": "あいみありあ",
@@ -19841,6 +20121,36 @@
    "birthday": "",
    "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1064214%2F&af_id=juice0402-990&ch=api",
    "fetched": "2026-11-15"
+  },
+  {
+   "id": "1064216",
+   "name": "峰田ななみ",
+   "ruby": "みねたななみ",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/mineta_nanami.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/mineta_nanami.jpg",
+   "bust": 84,
+   "cup": "E",
+   "waist": 63,
+   "hip": 85,
+   "height": null,
+   "birthday": "1985-03-18",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1064216%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
+  },
+  {
+   "id": "1064337",
+   "name": "東希美",
+   "ruby": "あずまのぞみ",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/azuma_nozomi02.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/azuma_nozomi02.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1064337%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
   },
   {
    "id": "1064344",
@@ -20687,6 +20997,21 @@
    "fetched": "2026-10-25"
   },
   {
+   "id": "1066946",
+   "name": "日南まつり",
+   "ruby": "ひなまつり",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/hina_maturi.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/hina_maturi.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1066946%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
+  },
+  {
    "id": "1066947",
    "name": "弘前綾香",
    "ruby": "ひろさきあやか",
@@ -20982,6 +21307,21 @@
    "birthday": "",
    "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1067798%2F&af_id=juice0402-990&ch=api",
    "fetched": "2026-10-25"
+  },
+  {
+   "id": "1067806",
+   "name": "夏目藍果",
+   "ruby": "なつめあいか",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/natume_aika.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/natume_aika.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1067806%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
   },
   {
    "id": "1067807",
@@ -23400,6 +23740,21 @@
    "fetched": "2026-12-03"
   },
   {
+   "id": "1073791",
+   "name": "星川まい",
+   "ruby": "ほしかわまい",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/hosikawa_mai2.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/hosikawa_mai2.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1073791%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
+  },
+  {
    "id": "1073807",
    "name": "中丸未来",
    "ruby": "なかまるみくる",
@@ -24161,6 +24516,21 @@
    "birthday": "",
    "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1075610%2F&af_id=juice0402-990&ch=api",
    "fetched": "2026-10-14"
+  },
+  {
+   "id": "1075612",
+   "name": "愛瀬めい",
+   "ruby": "まなせめい",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/manase_mei.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/manase_mei.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1075612%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
   },
   {
    "id": "1075658",
@@ -26178,6 +26548,21 @@
    "fetched": "2026-11-06"
   },
   {
+   "id": "1080340",
+   "name": "雨依つばめ",
+   "ruby": "あまいつばめ",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/amai_tubame.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/amai_tubame.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1080340%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
+  },
+  {
    "id": "1080819",
    "name": "四宮ありす",
    "ruby": "しのみやありす",
@@ -27217,6 +27602,21 @@
    "birthday": "",
    "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1084461%2F&af_id=juice0402-990&ch=api",
    "fetched": "2026-10-03"
+  },
+  {
+   "id": "1084465",
+   "name": "夢城イヴ",
+   "ruby": "ゆめしろいう゛",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/yumesiro_iu.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/yumesiro_iu.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1084465%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
   },
   {
    "id": "1084476",
@@ -29643,6 +30043,21 @@
    "fetched": "2026-10-03"
   },
   {
+   "id": "1092428",
+   "name": "丸石レア",
+   "ruby": "まるいしれあ",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/maruisi_rea.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/maruisi_rea.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1092428%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
+  },
+  {
    "id": "1092429",
    "name": "小野りんか",
    "ruby": "おのりんか",
@@ -31101,6 +31516,21 @@
    "birthday": "",
    "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1096545%2F&af_id=juice0402-990&ch=api",
    "fetched": "2026-10-07"
+  },
+  {
+   "id": "1096631",
+   "name": "江戸川もなか",
+   "ruby": "えどがわもなか",
+   "image_small": "",
+   "image_large": "",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1096631%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
   },
   {
    "id": "1096632",
@@ -32808,6 +33238,21 @@
    "birthday": "",
    "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1101259%2F&af_id=juice0402-990&ch=api",
    "fetched": "2026-10-07"
+  },
+  {
+   "id": "1101260",
+   "name": "小松本果",
+   "ruby": "こまつもとか",
+   "image_small": "https://pics.dmm.co.jp/mono/actjpgs/thumbnail/komatu_motoka.jpg",
+   "image_large": "https://pics.dmm.co.jp/mono/actjpgs/komatu_motoka.jpg",
+   "bust": null,
+   "cup": "",
+   "waist": null,
+   "hip": null,
+   "height": null,
+   "birthday": "",
+   "list_url": "https://al.fanza.co.jp/?lurl=https%3A%2F%2Fvideo.dmm.co.jp%2Fav%2Flist%2F%3Factress%3D1101260%2F&af_id=juice0402-990&ch=api",
+   "fetched": "2026-12-20"
   },
   {
    "id": "1101261",
