@@ -435,6 +435,12 @@
     return (item && item.w === 1 ? '/w/' : '/item/') + item.c + '/';
   }
 
+  // 表紙の絵の説明の文字（alt）: 作品名。60字をこえたら切って「…」（site/src/lib/items.js の workAlt と同じ。issue #344）
+  function workAlt(title) {
+    var chars = Array.from(String(title || '').replace(/[\u200b\u2060]/g, '').trim());
+    return chars.length > 60 ? chars.slice(0, 59).join('') + '…' : chars.join('');
+  }
+
   function oshiCover(item, note, off) {
     var li = el('li', 'oshi-cell');
     var a = el('a', 'oshi-card');
@@ -442,7 +448,7 @@
     var cover = el('span', 'oshi-cover');
     if (typeof item.i === 'string' && item.i.indexOf('https://') === 0) {
       var img = el('img', 'item-img is-small');
-      img.alt = '';
+      img.alt = workAlt(item.t);
       img.loading = 'lazy';
       img.decoding = 'async';
       img.width = 90;
@@ -509,7 +515,7 @@
       var img = el('img', 'fav-thumb');
       var small = smallImageUrl(item.i);
       if (small !== item.i) img.classList.add('is-small');
-      img.alt = '';
+      img.alt = workAlt(item.t);
       img.loading = 'lazy';
       img.decoding = 'async';
       img.width = 60;

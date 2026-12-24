@@ -23,7 +23,7 @@ const covers = latest ? roundupCovers(latest, curated) : [];
         <span class="weekly-covers" aria-hidden="true">
           {covers.map((item) => (
             <span class="weekly-cover">
-              <Thumb src={item.image_url} kind="tiny" class="item-img is-small" />
+              <Thumb src={item.image_url} title={item.title} kind="tiny" class="item-img is-small" />
             </span>
           ))}
         </span>

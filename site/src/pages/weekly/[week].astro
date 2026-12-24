@@ -137,7 +137,7 @@ const day = (dateKey) => {
                   <li class="ws-row">
                     <article class="item">
                       <a class="item-cover" href={link.href} tabindex="-1" aria-hidden="true" {...outbound}>
-                        {i.image_url && <Thumb src={i.image_url} kind="tiny" class="item-img is-small" />}
+                        {i.image_url && <Thumb src={i.image_url} title={i.title} kind="tiny" class="item-img is-small" />}
                       </a>
                       <h4 class="item-title"><a class="item-title-link week-list-link" href={link.href} {...outbound}>{i.title}</a></h4>
                       <p class="item-cast">{castLine(i.actress, CAST_LIMIT, '出演者の記載なし')}</p>

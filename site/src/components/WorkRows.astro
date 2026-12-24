@@ -18,7 +18,7 @@ const Heading = level;
       <li class="ws-row" {...filterAttrs(i)} {...(saleEnd(i) ? { 'data-sale-end': saleEnd(i) } : {})}>
         <article class="item">
           <a class="item-cover" href={link.href} tabindex="-1" aria-hidden="true" {...outbound}>
-            {i.image_url && <Thumb src={i.image_url} kind="tiny" class="item-img is-small" />}
+            {i.image_url && <Thumb src={i.image_url} title={i.title} kind="tiny" class="item-img is-small" />}
           </a>
           <Heading class="item-title"><a class="item-title-link" href={link.href} {...outbound}>{i.title}</a></Heading>
           <p class="item-cast">{castLine(i.actress, CAST_LIMIT, '出演者の記載なし')}</p>

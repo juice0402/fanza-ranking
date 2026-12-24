@@ -219,7 +219,7 @@ const tenNow = tenYenInfo(key, item.cid);
       </div>
     </article>
 
-    <SampleGallery urls={item.sample_images} shown={FLOOR_SAMPLES} noReferrer onerror={doujinImg ? DOUJIN_IMG_ONERROR : undefined} />
+    <SampleGallery urls={item.sample_images} title={item.title} shown={FLOOR_SAMPLES} noReferrer onerror={doujinImg ? DOUJIN_IMG_ONERROR : undefined} />
 
     {coverBelow && (
       <section class:list={['subsection', 'package', `is-${shape}`]} aria-labelledby="package-title">

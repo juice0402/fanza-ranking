@@ -27,7 +27,7 @@ const shown = Math.min(entries.length, TOP_SHOWN);
         <a class="medal-card" href={link.href} {...(link.external ? OUTBOUND_ATTRS : {})}>
           <span class="medal-art">
             <span class="medal-cover">
-              {item.image_url && <Thumb src={item.image_url} kind="card" loading={i < TOP_SHOWN ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined} />}
+              {item.image_url && <Thumb src={item.image_url} title={item.title} kind="card" loading={i < TOP_SHOWN ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined} />}
             </span>
             <span class="medal rank-badge">{i + 1}位</span>
             {move && <span class={`medal-move move-${move.kind}`} title={move.label}><span class="visually-hidden">{move.label}</span><span aria-hidden="true">{move.text}</span></span>}

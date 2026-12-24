@@ -58,6 +58,13 @@ export function truncate(text, max) {
   return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : chars.join('');
 }
 
+/**
+ * 作品の表紙・サムネの、絵の説明の文字（alt）: 作品名。60字をこえたら切って「…」（issue #344。2026-12-25。Bing の「Alt attribute for images is missing」は、空の alt も数えるため）。
+ * 文節の区切り（U+200B など）は入れない。女優の写真は女優名をそのまま、飾りの絵だけ alt="" にする。画面のスクリプト（public/）の workAlt も同じ形
+ */
+export const ALT_MAX = 60;
+export const workAlt = (title) => truncate(String(title ?? '').replace(/[\u200b\u2060]/g, '').trim(), ALT_MAX);
+
 /** "YYYY-MM-DD" の形か */
 export const isDay = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 

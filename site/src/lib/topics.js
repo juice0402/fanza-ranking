@@ -192,6 +192,7 @@ export function birthdaySoon(items, today, { birthOf, hasFace, days = BIRTHDAY_D
  *   kind: rise 急上昇 / today きょう発売 / upcoming 予約で人気 / entry 予約に初登場 / event イベント / salehot セールで人気 / weekly 週のまとめ /
  *         salenew セール開始 / sale もうすぐ終わるセール
  *   image: 作品の表紙（パッケージ画像。表紙の部分を切り出して見せる）、face: 出演者の顔写真（あるときだけ。image より先に使う）
+ *   imageName: 絵の説明の文字（alt）にする、その絵の作品名か女優の名前
  *   end: セールの終わりの時刻（salenew・sale だけ。ブラウザが、すぎたら隠す /sale.js）
  *   alt: 話題の作品がVR作品のとき、「VR作品を隠す」を選んだ人に代わりに出す、同じ種類のVRでない次の作品の話題（繰り上げ。運営者の希望。2026-10-05）
  * ctx: { items（このサイトの全作品）, today, popularity, todayData（normalizeToday）, sale（normalizeSale）, roundup（いちばん新しい週のまとめ）, linkOf(item) → {href, external},
@@ -204,7 +205,7 @@ export function buildTopics(ctx, limit = TOPICS_LIMIT) {
   const { items, today, popularity, todayData, sale, roundup = null, events = null, linkOf, faceOf = () => '', coverOf = () => '', campaignHref = (g) => saleHref(g.k), skip = new Set(), skipVrOff = new Set() } = ctx;
   const topics = [];
   const used = new Set(skip);
-  const workTopic = (item, kind, label, title, text) => ({ kind, label, title, text, image: item.image_url, face: '', vr: Boolean(item.vr), ...linkOf(item) });
+  const workTopic = (item, kind, label, title, text) => ({ kind, label, title, text, image: item.image_url, imageName: item.title, face: '', vr: Boolean(item.vr), ...linkOf(item) });
   // 作品の話題を1つ足す。candidates は大事な順の候補。まだ出していない先頭の作品を出し、それがVR作品なら、
   // VRでない次の候補を alt に付ける（「VR作品を隠す」を選んだ人には、こちらが出る）。どちらの作品も、ほかの話題には使わない
   // primaryOk: 話題そのもの（ふだん出す作品）に使える候補の条件（繰り上げの作品は、条件の外の候補からも探す）。
@@ -292,13 +293,13 @@ export function buildTopics(ctx, limit = TOPICS_LIMIT) {
     const first = nonVrFirst(roundup.picks.map((p) => items.find((i) => i.cid === p.cid)).filter((i) => i && !isSchoolSetting(i)));
     topics.push({
       kind: 'weekly', label: '週のまとめ', title: `${mdLabel(roundup.week_start)}〜${mdLabel(roundup.week_end)}の新作まとめ`, text: truncate(roundup.lead, 46),
-      image: first ? first.image_url : '', face: '', vr: false, href: weeklyPath(roundup.week_start), external: false,
+      image: first ? first.image_url : '', imageName: first ? first.title : '', face: '', vr: false, href: weeklyPath(roundup.week_start), external: false,
     });
   }
 
   // セールの話題は、その特集のページへ（無ければ、セールのページの、その特集の見出しへ）
   const campaigns = saleGroups(items, sale, today, 0, { front: true }); // 話題の表紙に、学生を思わせる設定の作品を使わない
-  const saleTopic = (g, kind, label, text) => ({ kind, label, title: g.title, text, image: g.covers[0]?.image_url ?? '', face: '', vr: false, href: campaignHref(g), external: false, end: endIso(g.end) });
+  const saleTopic = (g, kind, label, text) => ({ kind, label, title: g.title, text, image: g.covers[0]?.image_url ?? '', imageName: g.covers[0]?.title ?? '', face: '', vr: false, href: campaignHref(g), external: false, end: endIso(g.end) });
 
   // セール開始: きのう・きょう始まったキャンペーン（前の日の更新のあとに始まったもの）。このサイトの作品が SALE_NEW_MIN 本以上のうち、いちばん多いもの
   const fresh = campaigns
