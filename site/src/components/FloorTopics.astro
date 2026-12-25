@@ -12,7 +12,7 @@ const { topics } = Astro.props;
     <li class={`topic topic-${t.kind}`}>
       <a class="topic-link" href={floorItemPagePath(t.item)}>
         <span class:list={['topic-thumb', frameClass(t.item.floor)]}>
-          <FloorImg floor={t.item.floor} url={t.item.image_url} kind="tiny" />
+          <FloorImg floor={t.item.floor} url={t.item.image_url} title={t.item.title} kind="tiny" />
         </span>
         <span class="topic-body">
           <span class="topic-tag">{t.label}</span>

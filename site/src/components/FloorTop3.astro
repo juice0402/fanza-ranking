@@ -20,7 +20,7 @@ const { items, hist = null, day = '', since = '', eager = true } = Astro.props;
         <a class="medal-card" href={floorItemPagePath(item)}>
           <span class="medal-art">
             <span class="medal-cover">
-              <FloorImg floor={item.floor} url={item.image_url} kind="card" loading={eager ? 'eager' : 'lazy'} fetchpriority={eager && i === 0 ? 'high' : undefined} />
+              <FloorImg floor={item.floor} url={item.image_url} title={item.title} kind="card" loading={eager ? 'eager' : 'lazy'} fetchpriority={eager && i === 0 ? 'high' : undefined} />
             </span>
             <span class="medal rank-badge">{i + 1}位</span>
             {move && <span class={`medal-move move-${move.kind}`} title={move.label}><span class="visually-hidden">{move.label}</span><span aria-hidden="true">{move.text}</span></span>}

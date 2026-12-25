@@ -150,6 +150,7 @@ check('数が多いときは、まず2つ目の急上昇を外す', T.buildTopic
 const withSkipVrOff = T.buildTopics({ ...ctx, skipVrOff: new Set(['r4']) }).find((t) => t.kind === 'rise' && t.vr);
 check('VR作品を隠したときにTOP3に出る作品（skipVrOff）は、繰り上げに使わない', withSkipVrOff && withSkipVrOff.alt?.title !== '作品 r4', JSON.stringify(withSkipVrOff?.alt));
 const allVr = T.buildTopics({ ...ctx, items: many.map((i) => (i.cid === 'n1' ? i : { ...i, vr: i.cid.startsWith('r') ? true : i.vr })) }).filter((t) => t.kind === 'rise');
+check('絵のある話題には、絵の説明の文字（alt）にする作品名が付く（issue #344）', topics.some((t) => t.image) && topics.every((t) => !t.image || t.imageName), JSON.stringify(topics.map((t) => [t.kind, t.imageName])));
 check('代わりになるVRでない作品が無ければ、繰り上げは付かない（VR作品を隠すと、その話題は消える）', allVr.every((t) => t.vr && !t.alt), JSON.stringify(allVr.map((t) => [t.title, t.alt?.title])));
 
 const lowToday = T.buildTopics({ ...ctx, items: [...many.map((i) => (i.cid === 'n1' ? { ...i, vr: true } : i)), it('n2', TODAY, 160, { actress: ['星子'] })] }).find((t) => t.kind === 'today');

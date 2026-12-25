@@ -1890,7 +1890,7 @@ per_link_ad = [os.path.relpath(p, DIST) for p in pages if "広告｜リンク先
 check("ボタンの下に「広告｜リンク先は…」の行が出ていない（広告の表記は、ヘッダーのラベルとフッターに）", not per_link_ad, per_link_ad[:3])
 
 print("\n■ 全ページの共通の部品（広告表記・年齢確認・リンクの属性・画像・アイコン・ヘッダー）")
-bad_label, bad_foot_ad, bad_gate, bad_credit, bad_head, bad_alt, bad_lang, bad_ext = [], [], [], [], [], [], [], []
+bad_label, bad_foot_ad, bad_gate, bad_credit, bad_head, bad_alt, bad_alt_empty, bad_lang, bad_ext = [], [], [], [], [], [], [], [], []
 for p in pages:
     html, name = read(p), os.path.relpath(p, DIST)
     # 広告表記: 最初に見える画面（ヘッダー。本文より前、メニューより前）に、小さな「広告」ラベルがある。くわしい文はフッターにある
@@ -1922,9 +1922,13 @@ for p in pages:
         bad_head.append(name)
     if not re.search(r'<html[^>]*\blang="ja"', html):
         bad_lang.append(name)
-    # 画像: alt の属性がある（飾りの画像は alt="" でよい）
-    if any("alt" not in t for t in tags(html, "img")):
-        bad_alt.append(name)
+    # 画像: alt の属性がある。作品の絵は作品名・女優の写真は名前（issue #344。Bing は空の alt も「無い」と数える）。
+    # 空でよいのは、絵がまだ入っていない拡大表示の枠（.lightbox-img。押したときに /lightbox.js が入れる）だけ
+    for t in tags(html, "img"):
+        if "alt" not in t:
+            bad_alt.append(name)
+        elif not (t.get("alt") or "").strip() and not has_class(t, "lightbox-img"):
+            bad_alt_empty.append((name, t.get("class")))
     # FANZA / DMM への外部リンクは、すべて広告のリンクの属性（sponsored nofollow noopener noreferrer）が付いている
     for t in tags(html, "a"):
         href_url = urlparse(str(t.get("href", "")))
@@ -1987,7 +1991,8 @@ for p in pages:
         bad_fonts.append(os.path.relpath(p, DIST))
 check("全ページの書体の読み込み: 表示を止めない形（preload → onload で stylesheet）＋ <noscript> の読み込み・見出しの書体だけ（本文は端末の書体。軽くするため）", not bad_fonts, bad_fonts[:3])
 check(f"全ページが lang=ja", not bad_lang, bad_lang[:3])
-check(f"全ページの画像に alt がある", not bad_alt, bad_alt[:3])
+check(f"全ページの画像に alt がある（alt 属性のない img は0）", not bad_alt, bad_alt[:3])
+check("全ページの作品の絵・女優の写真の alt に、作品名・名前が入っている（空なのは、まだ絵の無い拡大表示の枠だけ）", not bad_alt_empty, (len(bad_alt_empty), bad_alt_empty[:5]))
 check("FANZA/DMM への外部リンク（サンプル画像を拡大するリンクを除く）は、すべて広告の属性（sponsored nofollow noopener noreferrer）つき", not bad_ext, bad_ext[:3])
 # アイコンの印（?v=…）が、いま公開するファイルの中身から作ったものと同じ（アイコンを変えると印も変わる＝ブラウザが自動で取り直す。2026-10-23）
 _home_links = {t.get("href", "").split("?")[0]: t.get("href", "") for t in tags(read_raw(os.path.join(DIST, "index.html")), "link") if t.get("rel") in ("icon", "apple-touch-icon", "manifest")}

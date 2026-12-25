@@ -5,7 +5,7 @@
 // 全部の作品の終わりが分かるときは、終わったらブラウザで隠す（data-sale-end。ページの先頭の public/sale.js）
 import FloorImg from './FloorImg.astro';
 import Thumb from './Thumb.astro';
-import { SMALL_IMG_ONERROR, THUMB_MEDIA, smallImage } from '../lib/items.js';
+import { SMALL_IMG_ONERROR, THUMB_MEDIA, smallImage, workAlt } from '../lib/items.js';
 import { DOUJIN_THUMB_ONERROR, doujinThumb } from '../lib/floors.js';
 import { OUTBOUND_ATTRS } from '../lib/plan.js';
 import { endIso } from '../lib/sale.js';
@@ -40,12 +40,12 @@ const end = hideAt(s);
               <a class="ten-tile" href={link.href} {...(link.external ? OUTBOUND_ATTRS : {})}>
                 <span class="ten-tile-pic">
                   {item.floor === 'doujin'
-                    ? <picture class="pic"><source media={THUMB_MEDIA} srcset={doujinThumb(item.image_url, 'tiny').small} /><img class="floor-img" src={item.image_url} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror={DOUJIN_THUMB_ONERROR} /></picture>
+                    ? <picture class="pic"><source media={THUMB_MEDIA} srcset={doujinThumb(item.image_url, 'tiny').small} /><img class="floor-img" src={item.image_url} alt={workAlt(item.title)} loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror={DOUJIN_THUMB_ONERROR} /></picture>
                     : item.floor === 'game'
-                      ? <img class="floor-img is-small" src={smallImage(item.image_url)} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror={SMALL_IMG_ONERROR} />
+                      ? <img class="floor-img is-small" src={smallImage(item.image_url)} alt={workAlt(item.title)} loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror={SMALL_IMG_ONERROR} />
                       : item.floor
-                        ? <FloorImg floor={item.floor} url={item.image_url} kind="tiny" />
-                        : <Thumb src={item.image_url} kind="tiny" class="item-img is-small" />}
+                        ? <FloorImg floor={item.floor} url={item.image_url} title={item.title} kind="tiny" />
+                        : <Thumb src={item.image_url} title={item.title} kind="tiny" class="item-img is-small" />}
                 </span>
                 <span class="ten-tag" aria-hidden="true">10円</span>
                 <span class="visually-hidden">10円：{item.title}</span>
