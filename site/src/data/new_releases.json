@@ -2585,10 +2585,10 @@
   "duration_min": 126,
   "sample_movie": "https://www.dmm.co.jp/litevideo/-/part/=/cid=jur00962/size=476_306/affi_id=juice0402-990/",
   "movie_tries": 0,
-  "comment": "明日葉みつはが出演する、マドンナの作品です。発売日は2027年1月8日。",
-  "comment_kind": "template",
+  "comment": "義父と暮らし始めて4年、背徳の関係に溺れていく人妻を本人の語りで描くドラマです。マドンナのMadonnaレーベルから出る単体作品で、スレンダーな人妻という役どころ。1月8日発売で、収録は約126分です。",
+  "comment_kind": "claude",
   "comment_tries": 0,
-  "updated": "2026-12-21"
+  "updated": "2026-12-29"
  },
  {
   "cid": "jqj00017",
@@ -2620,10 +2620,10 @@
   "duration_min": 150,
   "sample_movie": "https://www.dmm.co.jp/litevideo/-/part/=/cid=jqj00017/size=476_306/affi_id=juice0402-990/",
   "movie_tries": 0,
-  "comment": "マドンナの水野朝陽出演作。発売日は2027年1月8日です。",
-  "comment_kind": "template",
+  "comment": "4年8か月ぶりに作品の世界へ戻ってきた水野朝陽さんの、復活を飾るマドンナの一本です。3つの場面をドキュメンタリー風につないだ構成で、約150分を収録。1月8日発売で、4Kとハイビジョンでも配信されます。",
+  "comment_kind": "claude",
   "comment_tries": 0,
-  "updated": "2026-12-10"
+  "updated": "2026-12-29"
  },
  {
   "cid": "idpc00059",
@@ -2655,10 +2655,10 @@
   "duration_min": 140,
   "sample_movie": "https://www.dmm.co.jp/litevideo/-/part/=/cid=idpc00059/size=476_306/affi_id=juice0402-990/",
   "movie_tries": 0,
-  "comment": "発売日は2027年1月8日。アイデアポケットが届ける、横山りのん出演の一本です。",
-  "comment_kind": "template",
+  "comment": "円盤投げに打ち込み、体育の講師も務めてきた健康的なお姉さんが新たな挑戦に踏み出す、First Impressionシリーズの一作です。横山りのんさんが出演するドキュメンタリーで、アイデアポケットから1月8日発売、約140分。",
+  "comment_kind": "claude",
   "comment_tries": 0,
-  "updated": "2026-12-10"
+  "updated": "2026-12-29"
  },
  {
   "cid": "idpc00046",
@@ -2690,10 +2690,10 @@
   "duration_min": 120,
   "sample_movie": "https://www.dmm.co.jp/litevideo/-/part/=/cid=idpc00046/size=476_306/affi_id=juice0402-990/",
   "movie_tries": 0,
-  "comment": "愛才りあが出演する、アイデアポケットの作品です。発売日は2027年1月8日。",
-  "comment_kind": "template",
+  "comment": "愛才りあさんの単体作品で、アイデアポケットから1月8日に発売。4Kとハイビジョンの約120分で、FANZAの独占配信です。くわしい内容は作品ページの説明に載っています。",
+  "comment_kind": "claude",
   "comment_tries": 0,
-  "updated": "2026-12-14"
+  "updated": "2026-12-29"
  },
  {
   "cid": "idpc00014",
@@ -2725,10 +2725,10 @@
   "duration_min": 120,
   "sample_movie": "https://www.dmm.co.jp/litevideo/-/part/=/cid=idpc00014/size=476_306/affi_id=juice0402-990/",
   "movie_tries": 0,
-  "comment": "アイデアポケットの篠崎沙帆出演作。発売日は2027年1月8日です。",
-  "comment_kind": "template",
+  "comment": "誰かの身代わりとして、悪徳な中年男のもとで10日間を過ごすことになる女性を描いた監禁風のハードドラマです。篠崎沙帆さんが主演する、アイデアポケットのティッシュレーベル作品。1月8日発売で、収録は約120分です。",
+  "comment_kind": "claude",
   "comment_tries": 0,
-  "updated": "2026-12-14"
+  "updated": "2026-12-29"
  },
  {
   "cid": "h_1650embm00059",
@@ -2759,10 +2759,10 @@
   "duration_min": 180,
   "sample_movie": "",
   "movie_tries": 0,
-  "comment": "発売日は2027年1月8日。エンブレムが届ける、南畑颯花ほか出演の一本です。",
-  "comment_kind": "template",
+  "comment": "夫に内緒で応募してきた豊かな胸の奥様3人を、約180分にまとめたベスト版です。南畑颯花さん・仲野梢さん・宮ノ木しゅんかさんが出演する、エンブレムのシリーズ作品。1月8日発売で、サンプル画像は20枚あります。",
+  "comment_kind": "claude",
   "comment_tries": 0,
-  "updated": "2026-12-22"
+  "updated": "2026-12-29"
  },
  {
   "cid": "h_346rebd01095",
@@ -3098,8 +3098,8 @@
   "duration_min": 140,
   "sample_movie": "https://www.dmm.co.jp/litevideo/-/part/=/cid=1dldss00600/size=476_306/affi_id=juice0402-990/",
   "movie_tries": 0,
-  "comment": "DAHLIAの角奈保出演作。発売日は2027年1月1日です。",
-  "comment_kind": "template",
+  "comment": "近所に住む男性たちから次々と目をつけられていく人妻を描いた、DAHLIAのドラマ作品です。角奈保さんが狙われる母親役を演じます。4Kとハイビジョンで約140分を収め、1月1日に発売。熟女・人妻のジャンルに入る一本です。",
+  "comment_kind": "claude",
   "comment_tries": 0,
   "updated": "2026-12-29"
  },
@@ -3132,8 +3132,8 @@
   "duration_min": 175,
   "sample_movie": "https://www.dmm.co.jp/litevideo/-/part/=/cid=1dldss00604/size=476_306/affi_id=juice0402-990/",
   "movie_tries": 0,
-  "comment": "発売日は2027年1月1日。DAHLIAが届ける、三葉ちはる出演の一本です。",
-  "comment_kind": "template",
+  "comment": "地元で美容室を開いた人妻と、ヘアカットに訪れた昔なじみの男性との再会から始まる略奪愛のドラマです。三葉ちはるさんが店を営む妻を演じる、DAHLIAの4K作品。1月1日発売で約175分を収め、不倫のジャンルに入ります。",
+  "comment_kind": "claude",
   "comment_tries": 0,
   "updated": "2026-12-29"
  },
@@ -3965,8 +3965,8 @@
   "duration_min": 86,
   "sample_movie": "",
   "movie_tries": 0,
-  "comment": "羽月乃蒼が出演する、アリスJAPANの作品です。発売日は2026年12月31日。（VR）",
-  "comment_kind": "template",
+  "comment": "付き合いたての恋人とベッドから出ないまま、一日をだらだら過ごす怠惰な休日を描いたVRです。羽月乃蒼さんが彼女役で出演する、アリスJAPANの8KVR作品。約86分の収録で、12月31日に発売。巨乳のジャンルにも入ります。",
+  "comment_kind": "claude",
   "comment_tries": 0,
   "updated": "2026-12-29"
  },
@@ -4004,8 +4004,8 @@
   "duration_min": 73,
   "sample_movie": "",
   "movie_tries": 0,
-  "comment": "アリスJAPANの花守夏歩出演作。発売日は2026年12月31日です。（VR）",
-  "comment_kind": "template",
+  "comment": "ふっくらした唇の恋人から、全身へキスの雨を降らされ続けるイチャイチャ系の主観VRです。花守夏歩さんが甘い彼女役を務める、アリスJAPAN VRの「100回超えキス」シリーズ。12月31日発売で、収録は約73分。",
+  "comment_kind": "claude",
   "comment_tries": 0,
   "updated": "2026-12-29"
  },
@@ -8288,10 +8288,10 @@
   "duration_min": 150,
   "sample_movie": "https://www.dmm.co.jp/litevideo/-/part/=/cid=mfyd00235/size=476_306/affi_id=juice0402-990/",
   "movie_tries": 0,
-  "comment": "上から目線の女性に見下ろされながら、声で導かれていく主観の作品です。加藤ツバキさんがサディスティックな語りで迫る、TAMEIKEの溜池ゴローレーベルの一本。バイノーラル録音で耳元に響く構成になっていて、収録は約150分、12月25日に発売されました。",
+  "comment": "上から目線の女性に見下ろされながら、声の導きに身をゆだねる主観のASMR作品です。加藤ツバキ（夏樹カオル）さんがサディスティックな語りを聞かせる、TAMEIKEの溜池ゴローレーベルの一本。バイノーラル録音で約150分を収め、12月25日に発売されました。",
   "comment_kind": "claude",
   "comment_tries": 0,
-  "updated": "2026-12-28"
+  "updated": "2026-12-29"
  },
  {
   "cid": "juvr00323",
@@ -11566,10 +11566,10 @@
   "duration_min": 122,
   "sample_movie": "https://www.dmm.co.jp/litevideo/-/part/=/cid=h_237nact228/size=476_306/affi_id=juice0402-990/",
   "movie_tries": 0,
-  "comment": "倖田李梨さんが出演する、プラネットプラスの単体作品です。4K収録で長さは約122分、2026年12月20日に発売されました。作品のくわしい中身は、FANZAの作品ページにまとめられています。",
+  "comment": "倖田李梨（倖田美梨、岩下美季）さんの単体作品で、プラネットプラスから12月20日に発売されました。4Kとハイビジョンで収めた約122分の内容です。くわしい内容はFANZAの作品ページで確かめられます。",
   "comment_kind": "claude",
   "comment_tries": 0,
-  "updated": "2026-12-28"
+  "updated": "2026-12-29"
  },
  {
   "cid": "mkmp00777",
@@ -11778,10 +11778,10 @@
   "duration_min": 92,
   "sample_movie": "",
   "movie_tries": 1,
-  "comment": "エステを舞台に、施術する女性が主導して進めていく痴女ものの主観VRです。白羅冬萌さんが出演する、ムーディーズのMOODYZ VRレーベルから出た8K収録の一本。約92分で、12月19日に発売されました。",
+  "comment": "エステの施術台に横たわる側の目線で、細やかな手技に包まれていく主観VRです。白羅冬萌（白岩冬萌）さんが痴女っぽいエステティシャンを演じる、ムーディーズの8KVRシリーズの一作。約92分の収録で、12月19日に発売されました。",
   "comment_kind": "claude",
   "comment_tries": 0,
-  "updated": "2026-12-28"
+  "updated": "2026-12-29"
  },
  {
   "cid": "mibb00092",
@@ -12609,10 +12609,10 @@
   "duration_min": 119,
   "sample_movie": "https://www.dmm.co.jp/litevideo/-/part/=/cid=dsod00123/size=476_306/affi_id=juice0402-990/",
   "movie_tries": 0,
-  "comment": "人妻でギャルの女性が、自分から誘惑する側に回っていくドラマ仕立ての作品です。木下ひまりさんが長身のギャル妻を演じる、ダスッ！の単体作品で、収録は約119分。12月18日に発売され、同じ題のシリーズに続く一本として並びます。",
+  "comment": "人妻でありながらギャルらしさを残した女性の、大胆な誘惑を描く作品です。長身でメリハリのある体つきが映える木下ひまり（花沢ひまり）さんの単体作で、メーカーはダスッ！。12月18日に発売された約119分の独占配信です。",
   "comment_kind": "claude",
   "comment_tries": 0,
-  "updated": "2026-12-28"
+  "updated": "2026-12-29"
  },
  {
   "cid": "snos00558",
@@ -12968,10 +12968,10 @@
   "duration_min": 82,
   "sample_movie": "",
   "movie_tries": 3,
-  "comment": "KMPVR-彩-から出た、神木彩さんの単体VR作品です。8K収録のハイクオリティVRで、長さは約82分。2026年12月18日に発売され、独占配信で見られる一本として並んでいます。",
+  "comment": "KMPVR-彩-が手がける、神木彩（月雲よる）さんの単体VR作品です。8KVRのハイクオリティな映像で約82分を収め、12月18日に発売されました。サンプル画像は18枚が並んでいます。",
   "comment_kind": "claude",
   "comment_tries": 0,
-  "updated": "2026-12-28"
+  "updated": "2026-12-29"
  },
  {
   "cid": "mism00471",
@@ -14571,10 +14571,10 @@
   "duration_min": 141,
   "sample_movie": "https://www.dmm.co.jp/litevideo/-/part/=/cid=41hodv22148/size=476_306/affi_id=juice0402-990/",
   "movie_tries": 0,
-  "comment": "初恋の相手の家まで押しかけて再会し、離婚で沈んでいる彼をやさしく励ます、甘い雰囲気の作品です。神木彩さんがお姉さん役で出演するh.m.pの単体作品で、痴女のジャンルにも入ります。収録は約141分、12月18日に発売されました。",
+  "comment": "初恋の相手だった年上の男性の家を訪ね、離婚で沈む彼を励ましながら甘い時間を重ねていく再会ものです。神木彩（月雲よる）さんが、お姉さんらしい包容力で寄り添います。h.m.pから12月18日に発売、約141分。",
   "comment_kind": "claude",
   "comment_tries": 0,
-  "updated": "2026-12-28"
+  "updated": "2026-12-29"
  },
  {
   "cid": "301mbdd02202",
@@ -14960,10 +14960,10 @@
   "duration_min": 119,
   "sample_movie": "https://www.dmm.co.jp/litevideo/-/part/=/cid=aarm00381/size=476_306/affi_id=juice0402-990/",
   "movie_tries": 0,
-  "comment": "添い寝をしながら長いキスでじっくりと焦らされていく、同じ題のシリーズの第2弾です。真野祈さんほか4人が出演する、アロマ企画のAROMAレーベルの作品。収録は約119分で、12月17日に発売されました。",
+  "comment": "添い寝のまま濃密なキスを重ね、ゆっくりと焦らされ続ける時間を描いたシリーズの第2弾です。虹村ゆみさんほか4人が出演する、アロマ企画のAROMAレーベル作品。約119分の収録で、12月17日に発売されました。",
   "comment_kind": "claude",
   "comment_tries": 0,
-  "updated": "2026-12-28"
+  "updated": "2026-12-29"
  },
  {
   "cid": "1fthtd00246",
@@ -37294,10 +37294,10 @@
   "duration_min": 138,
   "sample_movie": "https://www.dmm.co.jp/litevideo/-/part/=/cid=mvg00178/size=476_306/affi_id=juice0402-990/",
   "movie_tries": 0,
-  "comment": "後ろの開発を軸に、とことん服従していく姿を描いたハード系のフィクション作品です。琥珀ややさんが出演する、グローリークエストのGLORY QUESTレーベルの単体作品。収録は約138分で、11月21日に発売されました。",
+  "comment": "自らマゾとして扱われることを望む女性を描く、ハード系の単体作品です。琥珀やや（日向ひかげ）さんが出演する、グローリークエストのGLORY QUESTレーベルから。11月21日に発売された約138分の独占配信で、サンプル動画も公開されています。",
   "comment_kind": "claude",
   "comment_tries": 0,
-  "updated": "2026-12-28"
+  "updated": "2026-12-29"
  },
  {
   "cid": "cma00170",
@@ -37408,10 +37408,10 @@
   "duration_min": 149,
   "sample_movie": "https://www.dmm.co.jp/litevideo/-/part/=/cid=snos00469/size=476_306/affi_id=juice0402-990/",
   "movie_tries": 0,
-  "comment": "朝に何食わぬ顔で夫を見送ったあと、近所の愛人の家で調教を受ける人妻の昼下がりを描いた、不倫もののドラマです。みなみ羽琉さんが出演するエスワン ナンバーワンスタイルの作品で、収録は約149分。11月20日に発売されました。",
+  "comment": "夫を何事もなかったように送り出したあと、近所の愛人の家で調教を受ける人妻の平日を描いた不倫ドラマです。みなみ羽琉（みなと羽琉）さんが二つの顔を持つ妻を演じる、S1 NO.1 STYLEの一本。11月20日に発売、約149分。",
   "comment_kind": "claude",
   "comment_tries": 0,
-  "updated": "2026-12-28"
+  "updated": "2026-12-29"
  },
  {
   "cid": "jur00910",
