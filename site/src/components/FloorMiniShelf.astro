@@ -13,7 +13,7 @@ const Heading = level;
     <li class="shelf-cell mini-cell">
       <a class="mini-card" href={floorItemPagePath(i)}>
         <span class:list={['mini-cover', frameClass(i.floor)]}>
-          <FloorImg floor={i.floor} url={i.image_url} kind="tiny" />
+          <FloorImg floor={i.floor} url={i.image_url} title={i.title} kind="tiny" />
         </span>
         <Heading class="mini-title">{i.title}</Heading>
         <span class="mini-cast">{makerLine(i)}</span>

@@ -33,7 +33,7 @@ const whenText = (b) => (b.days === 0 ? 'きょうが誕生日' : b.days === 1 ?
           return (
             <li class={`debut-cell rank-cell${i >= DEBUT_SHOWN ? ' rank-off' : ''}`} data-rank={i + 1} {...filterAttrs(item)}>
               <a class="debut-card" href={link.href} {...(link.external ? OUTBOUND_ATTRS : {})}>
-                <span class="debut-cover">{item.image_url && <Thumb src={item.image_url} kind="tiny" class="item-img is-small" />}</span>
+                <span class="debut-cover">{item.image_url && <Thumb src={item.image_url} title={item.title} kind="tiny" class="item-img is-small" />}</span>
                 <span class="debut-name">{castLine(item.actress, 1, item.maker !== '不明' ? item.maker : '')}</span>
                 <span class="debut-date">{md.m}/{md.d}発売</span>
               </a>

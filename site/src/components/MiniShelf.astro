@@ -23,7 +23,7 @@ const Heading = level;
     return (
       <li class="shelf-cell mini-cell" {...filterAttrs(i, { vr: !keepVr })} {...(saleEnd(i) ? { 'data-sale-end': saleEnd(i) } : {})}>
         <a class="mini-card" href={link.href} {...outbound}>
-          <span class="mini-cover">{i.image_url && <Thumb src={i.image_url} kind="tiny" class="item-img is-small" />}</span>
+          <span class="mini-cover">{i.image_url && <Thumb src={i.image_url} title={i.title} kind="tiny" class="item-img is-small" />}</span>
           <Heading class="mini-title">{rank && <span class="mini-rank">{n + 1}</span>}{i.title}</Heading>
           {rate && i.review
             ? <span class="mini-cast mini-rate"><span class="rate-star">★{i.review.avg.toFixed(2)}</span>（{i.review.count.toLocaleString('ja-JP')}件）</span>

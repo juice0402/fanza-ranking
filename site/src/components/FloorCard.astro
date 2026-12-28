@@ -22,7 +22,7 @@ const line = makerLine(item);
 
 <article class="item">
   <a class:list={['item-cover', frameClass(item.floor)]} href={href} tabindex="-1" aria-hidden="true" {...outbound}>
-    <FloorImg floor={item.floor} url={item.image_url} kind="card" loading={eager ? 'eager' : 'lazy'} />
+    <FloorImg floor={item.floor} url={item.image_url} title={item.title} kind="card" loading={eager ? 'eager' : 'lazy'} />
     {badge && <span class="rank-badge">{badge}</span>}
   </a>
   <Heading class="item-title">{badge && <span class="visually-hidden">{badge}：</span>}{item.upcoming && <span class="visually-hidden">予約：</span>}<a class="item-title-link" href={href} {...outbound}>{item.title}</a></Heading>

@@ -68,6 +68,7 @@ const faceOf = (n) => (n === '顔あり子' ? 'https://pics.dmm.co.jp/mono/actjp
 const coverOf = (n) => (n === '顔なし子' ? 'https://pics.dmm.co.jp/digital/video/x/xpl.jpg' : '');
 const tps = V.eventTopics(list, TODAY, { faceOf, coverOf });
 check('近い順・同じ日なら顔写真のある人を先に・同じ人は1つ・14日より先とすぎたイベントは出さない', tps.map((t) => t.title).join() === '顔あり子,顔なし子', tps.map((t) => t.title).join());
+check('絵の説明の文字（alt）は、顔写真（無ければ表紙）の人の名前（issue #344）', tps.map((t) => t.imageName).join() === '顔あり子,顔なし子', JSON.stringify(tps.map((t) => t.imageName)));
 check('札は「イベント」・文は「いつ｜種類｜会場」・イベント情報のページの、その行へ（サイトの中）', tps[1].label === 'イベント' && tps[1].text === '10月8日（木） 12:00〜｜撮影会｜見本スタジオ'
   && tps[1].href === `/event/#${list.rows.find((e) => e.names[0] === '顔なし子').id}` && tps[1].external === false && tps[1].vr === false, JSON.stringify(tps[1]));
 check('種類が「イベント」なら文に書かない（札と同じなので）', V.eventTopics(V.normalizeEvents({ rows: [mk('2026-10-06', ['架空ゆめか'], { place: '見本店' })] }), TODAY)[0].text === 'あす｜見本店');

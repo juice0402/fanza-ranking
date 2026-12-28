@@ -32,7 +32,7 @@ const makerLine = (g) => {
           <span class="camp-art" aria-hidden="true">
             {g.covers.map((w) => (
               <span class="camp-cover" {...(w.vr ? { 'data-vr': 'true' } : {})}>
-                <Thumb src={w.image_url} kind="tiny" class="item-img is-small" />
+                <Thumb src={w.image_url} title={w.title} kind="tiny" class="item-img is-small" />
               </span>
             ))}
             {off && <span class="camp-off">{off}</span>}

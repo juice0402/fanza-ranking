@@ -528,7 +528,7 @@
     if (src) {
       var img = document.createElement('img');
       img.className = 'face-img';
-      img.alt = '';
+      img.alt = view.name;
       img.width = 56;
       img.height = 56;
       img.loading = 'lazy';

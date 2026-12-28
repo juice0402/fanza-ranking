@@ -238,6 +238,15 @@ const okItem = L.normalizeItems([{ cid: 'u2', title: 't', date: '2026-10-01', ur
 check('本物の形のアフィリエイトURL（al.fanza.co.jp）・画像URL（pics.dmm.co.jp）は通る', okItem.url.startsWith('https://al.fanza.co.jp/?lurl=') && okItem.image_url === 'https://pics.dmm.co.jp/digital/video/x/xpl.jpg');
 check('作品のリンクに他のサイトのURLは通さない', L.normalizeItems([{ cid: 'u3', title: 't', date: '2026-10-01', url: 'https://evil.example/?x=fanza.co.jp' }])[0].url === '');
 const hasLone = (str) => /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(str);
+check('絵の説明の文字（alt）: 作品名。60字ちょうどはそのまま・こえたら60字で「…」・文節の区切り（U+200B）は入れない（issue #344）',
+  L.workAlt('あ'.repeat(60)) === 'あ'.repeat(60) && L.workAlt('あ'.repeat(61)) === 'あ'.repeat(59) + '…' && L.workAlt('見本\u200b作品') === '見本作品' && L.workAlt(undefined) === '');
+// 画面のスクリプトの workAlt は、items.js と同じ答え（ファイルごとに同じ形で書いてある）
+for (const f of ['search', 'floor-search', 'favorites', 'gacha', 'recent']) {
+  const src = fs.readFileSync(new URL(`../site/public/${f}.js`, import.meta.url), 'utf-8');
+  const fn = src.match(/function workAlt\(title\) \{[\s\S]*?\n  \}/)?.[0];
+  const run = fn ? vm.runInNewContext(`(${fn})`) : () => null;
+  check(`絵の説明の文字（alt）: ${f}.js の workAlt も同じ・空の alt を付けない`, ['', '見本\u200b作品', 'あ'.repeat(60), 'い'.repeat(80), '😀'.repeat(61)].every((t) => run(t) === L.workAlt(t)) && !src.includes("img.alt = ''"));
+}
 check('文字を切る: 絵文字（2つ分の文字）の途中で切らない', !hasLone(L.truncate('あ'.repeat(42) + '😀' + 'い'.repeat(10), 44)), JSON.stringify(L.truncate('あ'.repeat(42) + '😀' + 'い'.repeat(10), 44)));
 check('文字を切る: 「𠮷」の途中でも切らない・文字数は見た目の文字数で数える', L.truncate('𠮷'.repeat(10), 5) === '𠮷𠮷𠮷𠮷…' && L.truncate('𠮷𠮷', 2) === '𠮷𠮷');
 check('文字を切る: 短ければそのまま・長ければ max 文字（…を含む）', L.truncate('abc', 5) === 'abc' && L.truncate('abcdef', 4) === 'abc…' && L.truncate(null, 3) === '');

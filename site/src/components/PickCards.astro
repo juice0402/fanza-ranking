@@ -36,7 +36,7 @@ const md = (dateKey) => {
           <li class="shelf-cell pick" {...filterAttrs(p.item, { vr: !keepVr })}>
             <article class="pick-card">
               <a class="item-cover pick-cover" href={link.href} tabindex="-1" aria-hidden="true" {...outbound}>
-                {p.item.image_url && <Thumb src={p.item.image_url} kind="tiny" class="item-img is-small" />}
+                {p.item.image_url && <Thumb src={p.item.image_url} title={p.item.title} kind="tiny" class="item-img is-small" />}
               </a>
               <div class="pick-head">
                 <h3 class="pick-title"><a class="item-title-link" href={link.href} {...outbound}>{p.item.title}</a></h3>

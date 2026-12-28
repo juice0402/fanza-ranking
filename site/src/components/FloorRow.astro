@@ -15,7 +15,7 @@ const moveCls = move === '初登場' ? 'move-new' : move.startsWith('▲') ? 'mo
 <li class="ws-row" data-c={row.c}>
   <article class="item">
     <a class:list={['item-cover', frameClass(floor)]} href={row.href} tabindex="-1" aria-hidden="true">
-      <FloorImg floor={floor} url={row.img} kind="tiny" />
+      <FloorImg floor={floor} url={row.img} title={row.title} kind="tiny" />
     </a>
     <Heading class="item-title">{no > 0 && <span class="erank-no">{no}<span class="visually-hidden">位</span></span>}<a class:list={['item-title-link', { 'ph-js': titleJs }]} href={row.href}>{row.title}</a></Heading>
     {row.line && <p class="item-cast">{row.line}</p>}

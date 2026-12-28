@@ -104,12 +104,18 @@
     return /^https:\/\/pics\.dmm\.co\.jp\/[^?#]+pl\.jpg$/.test(s) ? s.replace(/pl\.jpg$/, 'ps.jpg') : s;
   }
 
+  // 表紙の絵の説明の文字（alt）: 作品名。60字をこえたら切って「…」（site/src/lib/items.js の workAlt と同じ。issue #344）
+  function workAlt(title) {
+    var chars = Array.from(String(title || '').replace(/[\u200b\u2060]/g, '').trim());
+    return chars.length > 60 ? chars.slice(0, 59).join('') + '…' : chars.join('');
+  }
+
   // 小さな表紙（site/src/components/Thumb.astro の kind="tiny" と同じ形）: スマホは <picture> の <source> で縮めた版（tinyImageUrl）、ほかは …ps.jpg。
   // 読めなければ、<source> を外して ps に、ps も読めなければパッケージ画像（…pl.jpg）に戻し、それも読めなければ隠す（items.js の THUMB_ONERROR と同じ）
-  function thumbImage(src) {
+  function thumbImage(src, title) {
     var img = document.createElement('img');
     img.className = 'item-img is-small';
-    img.alt = '';
+    img.alt = workAlt(title);
     img.loading = 'lazy';
     img.decoding = 'async';
     img.addEventListener('error', function () {
@@ -486,7 +492,7 @@
     cover.setAttribute('aria-hidden', 'true');
     // 結果のサムネは小さいので、表紙だけの軽い画像（…ps.jpg。スマホは縮めた版）
     var src = smallImageUrl(rowImage(row));
-    if (src) cover.appendChild(thumbImage(src));
+    if (src) cover.appendChild(thumbImage(src, row.t));
     var status = statusOf(row.d, today, newDays);
     article.appendChild(cover);
 

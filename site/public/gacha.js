@@ -116,10 +116,16 @@
 
   var tiny = Boolean(window.matchMedia && window.matchMedia(THUMB_MEDIA).matches);
 
-  function windowWith(src) {
+  // 表紙の絵の説明の文字（alt）: 作品名。60字をこえたら切って「…」（site/src/lib/items.js の workAlt と同じ。issue #344）
+  function workAlt(title) {
+    var chars = Array.from(String(title || '').replace(/[\u200b\u2060]/g, '').trim());
+    return chars.length > 60 ? chars.slice(0, 59).join('') + '…' : chars.join('');
+  }
+
+  function windowWith(src, title) {
     var win = el('span', 'reel-window');
     var img = el('img', 'item-img is-small');
-    img.alt = '';
+    img.alt = workAlt(title);
     img.decoding = 'async';
     // 縮めた版が読めなければ、もとの置き場所の表紙（…ps.jpg）に、それも読めなければパッケージ画像（…pl.jpg）に戻す。それも読めなければ隠す
     img.addEventListener('error', function () {
@@ -141,7 +147,7 @@
     var row = pool[list[Math.floor(Math.random() * list.length)]];
     reel.textContent = '';
     var box = el('span', 'reel-card is-spinning');
-    box.appendChild(windowWith(row.i));
+    box.appendChild(windowWith(row.i, row.t));
     reel.appendChild(box);
   }
 
@@ -151,7 +157,7 @@
     // 同人・ゲームなどの売り場の作品は、候補に作品ページの場所（h）が入っている（/doujin/item/…/・/game/item/…/・/amateur/item/…/ など）
     // コメントの無い売り場の作品は /doujin/w/…/ など（2026-11-10。lib/floors.js の floorItemPagePath）。動画の候補はコメントのある作品だけなので /item/
     card.href = typeof row.h === 'string' && /^\/[a-z]{2,10}\/(?:item|w)\/[A-Za-z0-9_-]+\/$/.test(row.h) ? row.h : '/item/' + row.c + '/';
-    card.appendChild(windowWith(row.i));
+    card.appendChild(windowWith(row.i, row.t));
     card.appendChild(el('span', 'reel-title ph-js', row.t));
     if (row.a) card.appendChild(el('span', 'reel-cast', row.a));
     reel.appendChild(card);

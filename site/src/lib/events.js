@@ -124,12 +124,14 @@ export function eventTopics(events, today, { faceOf = () => '', coverOf = () => 
     if (out.length >= limit) break;
     if (e.names.every((n) => used.has(n))) continue;
     e.names.forEach((n) => used.add(n));
+    const imageOf = e.names.find((n) => (face ? faceOf(n) : coverOf(n))) ?? ''; // 顔写真（無ければ表紙）を出す人
     out.push({
       kind: 'event',
       label: 'イベント',
       title: eventCast(e.names),
       text: [eventWhen(e, today), e.kind === 'イベント' ? '' : e.kind, e.place].filter(Boolean).join('｜'), // 札が「イベント」なので、種類が「イベント」なら書かない
-      image: face ? '' : e.names.map((n) => coverOf(n)).find(Boolean) || '',
+      image: face || !imageOf ? '' : coverOf(imageOf),
+      imageName: imageOf, // 絵の説明の文字（alt）
       face,
       vr: false,
       href: `${EVENT_PATH}#${e.id}`,

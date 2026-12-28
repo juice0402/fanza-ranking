@@ -96,7 +96,7 @@ import { assetUrl } from '../../lib/assets.js';
             <li class="ws-row" data-c={v.c} data-vr={v.vr ? '' : undefined} data-solo={v.solo ? '' : undefined}>
               <article class="item">
                 <a class="item-cover" href={v.href} tabindex="-1" aria-hidden="true">
-                  {v.img && <Thumb src={v.img} kind="tiny" class="item-img is-small" />}
+                  {v.img && <Thumb src={v.img} title={v.title} kind="tiny" class="item-img is-small" />}
                 </a>
                 <h3 class="item-title"><a class="item-title-link ph-js" href={v.href}>{v.title}</a></h3>
                 <p class="item-cast ph-js">

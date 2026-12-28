@@ -215,9 +215,15 @@
     });
   }
 
-  function thumb(url) {
+  // 表紙の絵の説明の文字（alt）: 作品名。60字をこえたら切って「…」（site/src/lib/items.js の workAlt と同じ。issue #344）
+  function workAlt(title) {
+    var chars = Array.from(String(title || '').replace(/[\u200b\u2060]/g, '').trim());
+    return chars.length > 60 ? chars.slice(0, 59).join('') + '…' : chars.join('');
+  }
+
+  function thumb(url, title) {
     var img = el('img', framed(frame) ? 'floor-img' : 'item-img is-small');
-    img.alt = '';
+    img.alt = workAlt(title);
     img.loading = 'lazy';
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
@@ -245,7 +251,7 @@
     cover.href = v.href;
     cover.tabIndex = -1;
     cover.setAttribute('aria-hidden', 'true');
-    if (v.img) cover.appendChild(thumb(v.img));
+    if (v.img) cover.appendChild(thumb(v.img, v.title));
     article.appendChild(cover);
     var heading = el('h3', 'item-title');
     var link = el('a', 'item-title-link ph-js', v.title);

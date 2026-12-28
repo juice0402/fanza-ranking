@@ -20,7 +20,7 @@ const outbound = external ? OUTBOUND_ATTRS : {};
 <article class="item">
   <a class="item-cover" href={href} tabindex="-1" aria-hidden="true" {...outbound}>
     {/* スマホは表紙だけの軽い画像（…ps.jpg）、パソコン・タブレットはパッケージ画像（components/Thumb.astro） */}
-    {item.image_url && <Thumb src={item.image_url} kind="card" loading={eager ? 'eager' : 'lazy'} />}
+    {item.image_url && <Thumb src={item.image_url} title={item.title} kind="card" loading={eager ? 'eager' : 'lazy'} />}
     {badge && <span class="rank-badge">{badge}</span>}
   </a>
   {/* 「新作」「予約」は、表紙にシールを貼らない（2026-10-22。AIっぽさゼロの決まり「小さなバッジをあちこちに」）。予約は FANZA のボタンの言葉で伝える。

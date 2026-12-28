@@ -189,6 +189,12 @@
   var body = shelf.querySelector('[data-recent-body]');
   body.textContent = '';
 
+  // 表紙の絵の説明の文字（alt）: 作品名。60字をこえたら切って「…」（site/src/lib/items.js の workAlt と同じ。issue #344）
+  function workAlt(title) {
+    var chars = Array.from(String(title || '').replace(/[\u200b\u2060]/g, '').trim());
+    return chars.length > 60 ? chars.slice(0, 59).join('') + '…' : chars.join('');
+  }
+
   // 女優: 顔の丸の3つ並び（CastFaces.astro と同じ形。順位の数字は出さない）
   if (store.a.length) {
     var faces = el('ol', 'hot cast-faces recent-faces');
@@ -203,7 +209,7 @@
       if (a.f) {
         var img = el('img', 'face-img');
         img.src = a.f;
-        img.alt = '';
+        img.alt = a.n;
         img.width = 112;
         img.height = 112;
         img.decoding = 'async';
@@ -234,7 +240,7 @@
       if (w.i) {
         var img = el('img', 'item-img is-small');
         img.src = small ? tinyImageUrl(w.i) : smallImageUrl(w.i);
-        img.alt = '';
+        img.alt = workAlt(w.t);
         img.decoding = 'async';
         img.referrerPolicy = 'no-referrer';
         img.onerror = function () {

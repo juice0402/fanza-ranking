@@ -581,6 +581,16 @@ summary:focus-visible {
   object-position: 100% 50%; /* パッケージ画像の右端にそろえる（右が表紙。左の背表紙は切る） */
 }
 
+/* 絵の説明の文字（alt。作品名・女優名）は、絵を読みこむ前や読めないときも、画面には出さない（見た目は alt が空だったときのまま。issue #344） */
+.item-img,
+.floor-img,
+.genre-img,
+.topic-face,
+.face-img,
+.fav-thumb {
+  color: transparent;
+}
+
 /* 小さなサムネは、表紙だけの軽い画像（…ps.jpg。lib/items.js の smallImage）。表紙の全体が入っているので、まん中で切る */
 .item-img.is-small {
   object-position: 50% 50%;

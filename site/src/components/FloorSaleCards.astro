@@ -24,7 +24,7 @@ const f = FLOORS[key];
             {/* 表紙は、学生を思わせる設定の作品を使わない（こちらから前に出す所のため。セールのページの一覧には全部並ぶ。2026-12-02） */}
             {frontWorks(p.items).slice(0, 3).map((w) => (
               <span class="camp-cover">
-                <FloorImg floor={key} url={w.image_url} kind="tiny" />
+                <FloorImg floor={key} url={w.image_url} title={w.title} kind="tiny" />
               </span>
             ))}
             {p.off > 0 && <span class="camp-off">{p.off}%OFF{p.kind === 'off' && '〜'}</span>}

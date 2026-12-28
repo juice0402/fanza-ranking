@@ -17,7 +17,7 @@ const hrefOf = (name) => tagByName.get(name)?.path ?? searchPath(name);
     <li class="genre-cell">
       <a class="genre-link" href={hrefOf(g.name)}>
         <span class="genre-thumb">
-          <span class="genre-pic">{g.top?.image_url && <Thumb src={g.top.image_url} kind="genre" class="genre-img" onload={COVER_SHAPE_ONLOAD} />}</span>
+          <span class="genre-pic">{g.top?.image_url && <Thumb src={g.top.image_url} title={g.top.title} kind="genre" class="genre-img" onload={COVER_SHAPE_ONLOAD} />}</span>
           <span class="hot-rank" aria-hidden="true">{i + 1}</span>
         </span>
         <span class="genre-name"><span class="visually-hidden">{i + 1}位 </span>{g.name}</span>
