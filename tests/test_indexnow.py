@@ -40,7 +40,9 @@ prev = {"/": ["2026-10-12", "2026-10-12"],            # 一覧（トップ）: 5
         "/actress/x/": ["2026-10-16", "2026-10-11"],   # 6日 → 待つ
         "/month/2026-09/": ["2026-10-08", "2026-10-09"],  # 月のまとめ記事が10/13に入った → すぐ
         "/month/2026-10/": ["2026-10-16", "2026-10-16"],  # 今月のページ（毎日変わる）→ 待つ
-        "/gone/": ["2026-10-01", "2026-10-01"]}        # sitemap から消えた
+        "/gone/": ["2026-10-01", "2026-10-01"],        # sitemap から消えた（前に知らせてから7日たっている）
+        "/archive/9/": ["2026-10-14", "2026-10-14"],   # sitemap から消えた一覧（3日前に知らせた）
+        "/item/b2/": ["2026-10-14", "2026-10-14"]}     # sitemap から消えた作品ページ（3日前に知らせた）
 send, record, count = indexnow.choose(now, prev, "2026-10-17", {"/month/2026-09/": "2026-10-13"})
 check("新しいページ（前回の記録に無い）は知らせる", "/new/" in send, send)
 check("作品ページ（売り場も）は、lastmod（コメントを書いた日）が変わったらすぐ", "/item/a1/" in send and "/doujin/item/d1/" not in send, send)
@@ -51,7 +53,15 @@ check("変わっていないページは知らせない", "/weekly/2026-10-12/" 
 check("内訳を数える（新しい1・作品と記事2・一覧など1）", count == {"new": 1, "content": 2, "list": 1}, count)
 check("知らせたページの記録は、今回の lastmod と今日", record["/item/a1/"] == ["2026-10-17", "2026-10-17"] and record["/new/"] == ["2026-10-17", "2026-10-17"], record)
 check("待っているページは、前の記録のまま持ち越す（7日たったら知らせるように）", record["/"] == prev["/"] and record["/actress/x/"] == prev["/actress/x/"], record)
-check("sitemap に無いページは、記録からも消す", "/gone/" not in record and set(record) == set(now), sorted(record))
+check("sitemap から消えたページは、知らせてから7日は印を付けて覚えておき、7日たったら記録からも消す",
+      "/gone/" not in record and set(record) == set(now) | {"/archive/9/", "/item/b2/"} and record["/archive/9/"] == [indexnow.GONE, "2026-10-14"], sorted(record))
+back = {**now, "/archive/9/": "2026-10-18", "/item/b2/": "2026-10-14"}
+send_b, rec_b, count_b = indexnow.choose(back, record, "2026-10-18", {})
+check("消えてもどった一覧は「新しいページ」にせず、前に知らせてから7日たつまで待つ。作品ページは、もどったらすぐ",
+      "/item/b2/" in send_b and "/archive/9/" not in send_b and count_b["new"] == 0 and count_b["content"] == 1 and rec_b["/archive/9/"] == [indexnow.GONE, "2026-10-14"], (send_b, count_b))
+send_c, rec_c, _ = indexnow.choose(back, rec_b, "2026-10-21", {})
+check("消えてもどった一覧も、7日たったら知らせる", "/archive/9/" in send_c and rec_c["/archive/9/"] == ["2026-10-18", "2026-10-21"], send_c)
+check("消えたままの一覧は、知らせない", "/archive/9/" not in indexnow.choose(now, rec_b, "2026-10-21", {})[0])
 send2, _, _ = indexnow.choose(now, record, "2026-10-17", {"/month/2026-09/": "2026-10-13"})
 check("同じ日にもう一度公開しても、同じページを知らせ直さない", send2 == [], send2)
 send3, _, _ = indexnow.choose(now, record, "2026-10-19", {})

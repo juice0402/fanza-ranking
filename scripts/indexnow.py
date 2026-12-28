@@ -22,6 +22,8 @@ Google は IndexNow に入っていないので、いまのまま sitemap と Se
     月のまとめ記事が新しく入った月のページ → すぐ
   - lastmod が変わった、そのほかのページ（一覧・ランキング・セールなど。並びや数字が毎日変わる）→ 前に知らせてから
     7日たったら（それまでは前の記録のまま持ち越すので、7日たつと知らせる）
+  - sitemap から消えて、またもどった一覧（過去の作品の一覧 /archive/N/ など。並びがずれて、コメントのある作品が入ったり出たりする）→
+    「新しいページ」にせず、前に知らせてから7日たったら（消えたページの記録も、知らせてから7日はとっておく。issue #345）
 知らせに失敗しても、公開は止めない（いつも 0 で終わる。結果は GitHub の注記に1行）。
 """
 import argparse
@@ -45,6 +47,7 @@ ENDPOINT = os.environ.get("INDEXNOW_ENDPOINT", "https://api.indexnow.org/indexno
 RECORD = "indexnow-pages.json"  # 前回の記録（サイトのいちばん上に、サイトといっしょに公開する）
 BATCH = 10_000                  # 1回に送れるのは1万件まで（IndexNow の決まり）
 HOLD_DAYS = 7                   # 一覧・ランキングなどは、前に知らせてから7日たつまで待つ
+GONE = "gone"                   # sitemap から消えたページの記録の印（lastmod の代わり。消えてもどったページを「新しい」と数えないため）
 RETRY_DAYS = 14                 # 断られたページを送り直すのは、はじめて断られてから14日まで
 VERSION = 2                     # 記録の版。古い版の記録は「まだ無い」とみなして、全部を知らせ直す（v1 のときの初回は、断られたまま送った扱いになったため）
 RETRY_WAIT = float(os.environ.get("INDEXNOW_RETRY_WAIT", "10"))
@@ -148,6 +151,10 @@ def choose(now, prev, today, written):
         send.append(path)
         record[path] = [mod, today]
         count[kind] += 1
+    # sitemap から消えたページも、知らせてから7日は覚えておく（7日たったら忘れる＝もどってきたら、新しいページとして知らせる）
+    for path, old in (prev or {}).items():
+        if path not in now and days_between(old[1], today) < HOLD_DAYS:
+            record[path] = [GONE, old[1]]
     return send, record, count
 
 
